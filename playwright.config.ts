@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const PORT = Number(process.env.TEST_PORT || 4173);
-// CI installs Playwright's own Chromium. A machine with a preinstalled browser can point at it instead.
+// CI installs the matching Chromium (npx playwright install chromium). CHROMIUM_PATH can point at another build.
 const executablePath = process.env.CHROMIUM_PATH || undefined;
 
 export default defineConfig({

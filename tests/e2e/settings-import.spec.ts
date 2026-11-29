@@ -1,0 +1,194 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import Papa from 'papaparse';
+import { test, expect, OWNER, REP, FIX, uid, withLock } from './fixtures';
+import { pdfImageCount, pdfText } from '../unit/pdf-utils';
+
+test.describe('feed', () => {
+  // The feed shows every job's latest photos; a photo another test deletes at the same moment answers 404.
+  test.use({ allowConsole: /status of 404/ });
+test('[R46] Photos feed › Photo tap opens it in its job', async ({ page, signIn, api }) => {
+  const c = await api.contact();
+  const p = await api.photo(c.jobId, 'roof-5.jpg');
+  await signIn(OWNER);
+  await page.goto('/feed');
+  const item = page.locator(`a[href="/jobs/${c.jobId}?tab=photos&photo=${p.id}"]`);
+  await expect(item).toContainText(c.name);
+  await item.click();
+  await expect(page).toHaveURL(new RegExp(`/jobs/${c.jobId}\\?tab=photos&photo=${p.id}`));
+  await expect(page.getByTestId('viewer-image')).toHaveAttribute('data-photo-id', String(p.id));
+});
+});
+
+test('[R47] Settings › Users: Add, Rename, Role, Deactivate; [A13] Reactivate', async ({ page, signIn, api }) => {
+  const name = `Casey ${uid()}`;
+  await signIn(OWNER);
+  await page.goto('/settings');
+  const users = page.getByRole('region', { name: 'Users' });
+  await users.getByLabel('New user name').fill(name);
+  await users.getByLabel('Role', { exact: true }).selectOption('crew');
+  await users.getByRole('button', { name: 'Add user' }).click();
+  const row = users.getByTestId('user-row').filter({ hasText: name });
+  await expect(row).toBeVisible();
+  let u = (await api.json<any[]>('get', '/api/users')).find((x) => x.name === name);
+  expect(u).toMatchObject({ role: 'crew', active: true });
+  // The new user shows up in "Who's using this?".
+  expect((await api.json<any[]>('get', '/api/users/active')).some((x) => x.id === u.id)).toBe(true);
+
+  // A photo they took keeps their name after deactivation.
+  const c = await api.contact();
+  await api.as(u.id).photo(c.jobId);
+
+  await row.getByRole('button', { name: 'Rename' }).click();
+  await users.getByLabel(`New name for ${name}`).fill(`${name} Jr`);
+  await users.getByRole('button', { name: 'Save' }).click();
+  const renamed = users.getByTestId('user-row').filter({ hasText: `${name} Jr` });
+  await expect(renamed).toBeVisible();
+
+  await renamed.getByLabel(`Role for ${name} Jr`).selectOption('office');
+  await expect.poll(async () => (await api.json<any[]>('get', '/api/users')).find((x) => x.id === u.id).role).toBe('office');
+
+  await renamed.getByRole('button', { name: 'Deactivate' }).click();
+  await expect(renamed).toContainText('Deactivated');
+  u = (await api.json<any[]>('get', '/api/users')).find((x) => x.id === u.id);
+  expect(u).toMatchObject({ name: `${name} Jr`, role: 'office', active: false });
+  // Gone from the picker, history kept.
+  await page.getByTestId('current-user').click();
+  await expect(page.getByRole('button', { name: new RegExp(name) })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Keep using Nicholas Falk' }).click();
+  expect((await api.photos(c.jobId))[0].takenByName).toBe(`${name} Jr`);
+
+  await renamed.getByRole('button', { name: 'Reactivate' }).click();
+  await expect(renamed).not.toContainText('Deactivated');
+  expect((await api.json<any[]>('get', '/api/users/active')).some((x) => x.id === u.id)).toBe(true);
+});
+
+test('[R48] Settings › Company name, address and logo + Save are used on photo reports', async ({ page, signIn, api }) => {
+  await withLock('company-settings', async () => {
+    const tag = uid();
+    const c = await api.contact();
+    const p = await api.photo(c.jobId);
+    await signIn(OWNER);
+    await page.goto('/settings');
+    const company = page.getByRole('region', { name: 'Company' });
+    await company.getByLabel('Company name').fill(`NC Farmer Roofing ${tag}`);
+    await company.getByLabel('Company address').fill(`${tag} Commerce Dr, Raleigh, NC 27604`);
+    await company.getByLabel('Logo').setInputFiles(path.join(FIX, 'logo.png'));
+    await expect(company.getByTestId('logo-preview')).toBeVisible();
+    await company.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Company details saved')).toBeVisible();
+    const s = await api.json('get', '/api/settings');
+    expect(s).toMatchObject({ companyName: `NC Farmer Roofing ${tag}`, companyAddress: `${tag} Commerce Dr, Raleigh, NC 27604` });
+    expect(s.logoUrl).toBeTruthy();
+    await page.reload();
+    await expect(company.getByLabel('Company name')).toHaveValue(`NC Farmer Roofing ${tag}`);
+    await expect.poll(() => company.getByTestId('logo-preview').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+    // The next report carries them.
+    const doc = await api.json('post', `/api/jobs/${c.jobId}/report`, { items: [{ photoId: p.id, caption: 'x' }] });
+    const pdf = Buffer.from(await (await api.ctx.get(`/api/documents/${doc.id}/file`, { headers: { cookie: `uid=${OWNER}` } })).body());
+    const text = await pdfText(pdf);
+    expect(text).toContain(`NC Farmer Roofing ${tag}`);
+    expect(text).toContain(`${tag} Commerce Dr, Raleigh, NC 27604`);
+    expect(await pdfImageCount(pdf)).toBe(2); // the photo and the logo
+    await api.json('put', '/api/settings', { companyName: 'NC Farmer Roofing', companyAddress: '' });
+  });
+});
+
+/** Writes to a plain ASCII temp path (Playwright can't attach files from paths with characters like "›"). */
+function csvFile(content: string) {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'crm-csv-')), 'people.csv');
+  fs.writeFileSync(file, content);
+  return file;
+}
+
+/** The fixture with phone numbers and house numbers made unique to this test run, so parallel runs don't collide. */
+function uniqueFixture() {
+  const csv = fs.readFileSync(path.join(FIX, 'pipedrive-people.csv'), 'utf8');
+  const parsed = Papa.parse<string[]>(csv, { skipEmptyLines: true });
+  const [header, ...rows] = parsed.data;
+  const area = String(200 + Math.floor(Math.random() * 700));
+  const prefix = String(200 + Math.floor(Math.random() * 700));
+  const phoneCols = header.map((h, i) => (h.includes('Phone') ? i : -1)).filter((i) => i >= 0);
+  const house = header.indexOf('Person - Address - House number');
+  const full = header.indexOf('Person - Address - Full/combined address');
+  const shift = String(10000 + Math.floor(Math.random() * 80000));
+  for (const r of rows) {
+    for (const i of phoneCols) r[i] = r[i].replace(/919/g, area).replace(/555/g, prefix);
+    if (r[house]) r[house] = `${shift}${r[house]}`;
+    if (r[full]) r[full] = r[full].replace(/^(\d+)/, `${shift}$1`);
+  }
+  // Row 2 only has a one-line address.
+  return { csv: Papa.unparse([header, ...rows]), area, prefix, shift, rows };
+}
+
+test('[R49] Settings › Import contacts (CSV): mapping with 10-row preview, duplicates, summary', async ({ page, signIn, api }) => {
+  const fx = uniqueFixture();
+  // Existing contacts that rows 4 (same phone) and 5 (same address) duplicate.
+  await api.contact({ firstName: 'Linda', lastName: 'Carter-Existing', phone: `${fx.area}-${fx.prefix}-0104` });
+  await api.contact({ firstName: 'Robert', lastName: 'Hayes-Existing', street: `${fx.shift}300 Maple Avenue`, city: 'Apex', zip: '27502' });
+  const file = csvFile(fx.csv);
+
+  await signIn(OWNER);
+  await page.goto('/settings');
+  await page.getByRole('link', { name: 'Import contacts (CSV)' }).click();
+  await expect(page.getByRole('heading', { name: 'Import contacts (CSV)' })).toBeVisible();
+  await page.getByTestId('csv-input').setInputFiles(file);
+
+  // Mapping screen with a 10-row preview, guessed from the Pipedrive headers.
+  await expect(page.getByText('12 rows')).toBeVisible();
+  await expect(page.getByLabel('Column for Phone')).toHaveValue(String(Papa.parse<string[]>(fx.csv).data[0].indexOf('Person - Phone - Mobile')));
+  await expect(page.getByLabel('Column for Owner (assigned rep)')).not.toHaveValue('');
+  await expect(page.getByTestId('import-preview').locator('tbody tr')).toHaveCount(10);
+  await expect(page.getByTestId('import-preview')).toContainText('Marcus');
+  // Also map lead source explicitly (already guessed) and leave Notes unmapped.
+  await page.getByLabel('Column for Notes').selectOption('');
+  await page.getByRole('button', { name: 'Next: check for duplicates' }).click();
+
+  await expect(page.getByTestId('check-summary')).toHaveText('5 ready · 3 possible duplicates · 4 with problems');
+  const dupes = page.getByTestId('dupe-row');
+  await expect(dupes).toHaveCount(3);
+  await expect(dupes.filter({ hasText: 'Row 4' })).toContainText('same phone');
+  await expect(dupes.filter({ hasText: 'Row 5' })).toContainText('same address');
+  await expect(dupes.filter({ hasText: 'Row 6' })).toContainText('row 1 in this file');
+  // Import row 5 anyway; skip the others (default).
+  await page.getByRole('radiogroup', { name: 'Row 5 decision' }).getByLabel('Import anyway').check();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+
+  const result = page.getByRole('region', { name: 'Import result' });
+  await expect(result).toContainText('Imported: 6');
+  await expect(result).toContainText('Skipped: 2');
+  await expect(result).toContainText('Failed: 4');
+  const failed = page.getByTestId('failed-list');
+  await expect(failed).toContainText('Row 7 (Sam Price): Please fill in: Phone.');
+  await expect(failed).toContainText('Row 8: Please fill in: First name, Last name.');
+  await expect(failed).toContainText('Row 9 (Olivia Grant)');
+  await expect(failed).toContainText('ZIP');
+  await expect(failed).toContainText('Row 10 (Henry Moss): Please fill in: Street, City, State, ZIP.');
+
+  // Mapped correctly, each with a New lead job and lead source mapped or "other".
+  const marcus = (await api.json<any[]>('get', `/api/contacts?q=${fx.area}${fx.prefix}0101`))[0];
+  expect(marcus).toMatchObject({ firstName: 'Marcus', lastName: 'Bell', email: 'marcus.bell@example.com', leadSource: 'door_knock', assignedRepId: REP });
+  expect(marcus.properties[0]).toMatchObject({ street: `${fx.shift}1204 Oak Ridge Dr`, city: 'Raleigh', state: 'NC', zip: '27609' });
+  expect(marcus.properties[0].jobs[0].stage).toBe('new_lead');
+  const greg = (await api.json<any[]>('get', `/api/contacts?q=${fx.area}${fx.prefix}0103`))[0];
+  expect(greg).toMatchObject({ firstName: 'Greg', lastName: "O'Neil", leadSource: 'other', assignedRepId: OWNER });
+  expect(await api.json<any[]>('get', `/api/contacts?q=${fx.area}${fx.prefix}0106`)).toHaveLength(0); // skipped in-file duplicate
+
+  await page.getByRole('button', { name: 'Import another file' }).click();
+  await expect(page.getByText('Choose CSV file')).toBeVisible();
+});
+
+test('[A14] Import › Back to mapping and Start over', async ({ page, signIn }) => {
+  const fx = uniqueFixture();
+  const file = csvFile(fx.csv);
+  await signIn(OWNER);
+  await page.goto('/settings/import');
+  await page.getByTestId('csv-input').setInputFiles(file);
+  await page.getByRole('button', { name: 'Next: check for duplicates' }).click();
+  await page.getByRole('button', { name: 'Back to mapping' }).click();
+  await expect(page.getByTestId('import-preview')).toBeVisible();
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(page.getByText('Choose CSV file')).toBeVisible();
+});

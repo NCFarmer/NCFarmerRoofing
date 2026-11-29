@@ -102,13 +102,14 @@ export async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T
 
 type Fixtures = {
   api: Api;
-  allowConsole: RegExp[];
+  /** Console errors matching this are expected in a test (e.g. network errors while offline). */
+  allowConsole: RegExp | null;
   consoleGuard: void;
   signIn: (userId: number, page?: Page) => Promise<void>;
 };
 
 export const test = base.extend<Fixtures>({
-  allowConsole: [[], { option: true }],
+  allowConsole: [null, { option: true }],
   api: async ({ baseURL }, use) => {
     const ctx = await pwRequest.newContext({ baseURL });
     await use(new Api(ctx, OWNER));
@@ -119,7 +120,7 @@ export const test = base.extend<Fixtures>({
     async ({ page, allowConsole }, use) => {
       const errors: string[] = [];
       page.on('console', (m) => {
-        if (m.type() === 'error' && !allowConsole.some((r) => r.test(m.text()))) errors.push(`console: ${m.text()}`);
+        if (m.type() === 'error' && !allowConsole?.test(m.text())) errors.push(`console: ${m.text()}`);
       });
       page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
       await use();

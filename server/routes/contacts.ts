@@ -39,7 +39,8 @@ export function contactRoutes(app: FastifyInstance, { db }: Ctx) {
     const names = userNames(db, rows.map((r) => r.assignedRepId));
 
     const needle = (q.q ?? '').trim().toLowerCase();
-    const digits = needle.replace(/\D/g, '');
+    // Only phone-looking searches ("919-555", "(919) 555 0101") match on phone digits.
+    const digits = /^[\d\s()+.-]+$/.test(needle) ? needle.replace(/\D/g, '') : '';
     const out = [];
     for (const c of rows) {
       if (mineOnly && c.assignedRepId !== me.id) continue;

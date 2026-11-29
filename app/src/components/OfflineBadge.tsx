@@ -60,10 +60,12 @@ export function OfflineBadge() {
   const waiting = state.items.length;
   const failed = useMemo(() => state.items.filter((i) => i.failed).length, [state.items]);
 
-  if (waiting === 0 && online) return null;
+  // The panel stays open after the last upload finishes so the person sees it went through.
+  if (waiting === 0 && online && !open) return null;
 
   return (
     <>
+      {(waiting > 0 || !online) && (
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -82,6 +84,7 @@ export function OfflineBadge() {
           </span>
         )}
       </button>
+      )}
       {open && (
         <Modal
           title="Waiting uploads"

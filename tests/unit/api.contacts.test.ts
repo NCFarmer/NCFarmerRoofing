@@ -48,6 +48,9 @@ describe('contacts API', () => {
     expect(ids(await t.as(OWNER).get('/api/contacts?q=zelda'))).toEqual([c.json.id]);
     expect(ids(await t.as(OWNER).get('/api/contacts?q=7778899'))).toEqual([c.json.id]);
     expect(ids(await t.as(OWNER).get('/api/contacts?q=lighthouse'))).toEqual([c.json.id]);
+    expect(ids(await t.as(OWNER).get('/api/contacts?q=(336)%20777'))).toEqual([c.json.id]);
+    // Letters mixed with digits are not a phone search.
+    expect(ids(await t.as(OWNER).get('/api/contacts?q=x7778899'))).toEqual([]);
     expect(ids(await t.as(OWNER).get('/api/contacts?storm=Coast-2026&source=online'))).toEqual([c.json.id]);
     expect(ids(await t.as(OWNER).get('/api/contacts?storm=Coast-2026&source=referral'))).toEqual([]);
     expect(ids(await t.as(OWNER).get(`/api/contacts?storm=Coast-2026&rep=${REP}&stage=new_lead`))).toEqual([c.json.id]);
