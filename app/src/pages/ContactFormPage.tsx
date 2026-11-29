@@ -110,7 +110,15 @@ export function ContactFormPage() {
         await qc.invalidateQueries({ queryKey: ['jobs'] });
         navigate(`/contacts/${id}`);
       } else {
-        const res = await api.post<{ id: number }>('/api/contacts', body);
+        if (!force) {
+          // Ask first so the warning is a normal answer, not an error response.
+          const matches = await api.post<DuplicateMatch[]>('/api/contacts/check-duplicates', { phone: form.phone, street: form.street, city: form.city, zip: form.zip });
+          if (matches.length) {
+            setDuplicates(matches);
+            return;
+          }
+        }
+        const res = await api.post<{ id: number }>('/api/contacts', { ...body, force: true });
         await qc.invalidateQueries({ queryKey: ['contacts'] });
         await qc.invalidateQueries({ queryKey: ['jobs'] });
         await qc.invalidateQueries({ queryKey: ['storm-tags'] });

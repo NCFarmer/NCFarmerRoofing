@@ -5,7 +5,7 @@ import { api, errorText } from '../api';
 import type { User } from '../types';
 import { ROLES, ROLE_LABELS, type Role } from '../../../shared/constants';
 import { useSettings, useUsers } from '../hooks';
-import { Badge, Button, Field, Spinner, cx, inputClass, useToast } from '../components/ui';
+import { Badge, Button, Field, Spinner, cx, inputClass, useToast, inputNarrow } from '../components/ui';
 
 function UserRow({ u, onChanged }: { u: User; onChanged: () => Promise<void> }) {
   const toast = useToast();
@@ -57,7 +57,7 @@ function UserRow({ u, onChanged }: { u: User; onChanged: () => Promise<void> }) 
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label={`Role for ${u.name}`} className={cx(inputClass, 'w-auto py-1.5')} value={u.role} onChange={(e) => void patch({ role: e.target.value as Role }, 'Role changed')}>
+        <select aria-label={`Role for ${u.name}`} className={cx(inputNarrow, 'w-auto py-1.5')} value={u.role} onChange={(e) => void patch({ role: e.target.value as Role }, 'Role changed')}>
           {ROLES.map((r) => (
             <option key={r} value={r}>
               {ROLE_LABELS[r]}

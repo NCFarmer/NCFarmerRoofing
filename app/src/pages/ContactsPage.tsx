@@ -7,7 +7,7 @@ import { LEAD_SOURCES, LEAD_SOURCE_LABELS, STAGES, STAGE_LABELS } from '../../..
 import { useAssignable, useStormTags } from '../hooks';
 import { useSession } from '../session';
 import { fullAddress } from '../format';
-import { Badge, Button, ErrorBox, Segmented, Spinner, cx, inputClass } from '../components/ui';
+import { Badge, Button, ErrorBox, Segmented, Spinner, cx, inputClass, inputNarrow } from '../components/ui';
 
 export function ContactsPage() {
   const { user } = useSession();
@@ -41,6 +41,7 @@ export function ContactsPage() {
 
   // Filter as you type (short debounce so each keystroke doesn't hit the server).
   useEffect(() => {
+    if (search.trim() === (params.get('q') ?? '')) return;
     const t = setTimeout(() => setParam('q', search.trim()), 200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,7 +74,7 @@ export function ContactsPage() {
       <input type="search" aria-label="Search contacts" placeholder="Search name, phone or address" className={inputClass} value={search} onChange={(e) => setSearch(e.target.value)} />
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Contact filters">
-        <select aria-label="Filter by rep" className={cx(inputClass, 'w-auto py-1.5')} value={filters.rep} onChange={(e) => setParam('rep', e.target.value)}>
+        <select aria-label="Filter by rep" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.rep} onChange={(e) => setParam('rep', e.target.value)}>
           <option value="">All reps</option>
           {reps.data?.map((r) => (
             <option key={r.id} value={r.id}>
@@ -81,7 +82,7 @@ export function ContactsPage() {
             </option>
           ))}
         </select>
-        <select aria-label="Filter by lead source" className={cx(inputClass, 'w-auto py-1.5')} value={filters.source} onChange={(e) => setParam('source', e.target.value)}>
+        <select aria-label="Filter by lead source" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.source} onChange={(e) => setParam('source', e.target.value)}>
           <option value="">All sources</option>
           {LEAD_SOURCES.map((s) => (
             <option key={s} value={s}>
@@ -89,7 +90,7 @@ export function ContactsPage() {
             </option>
           ))}
         </select>
-        <select aria-label="Filter by storm tag" className={cx(inputClass, 'w-auto py-1.5')} value={filters.storm} onChange={(e) => setParam('storm', e.target.value)}>
+        <select aria-label="Filter by storm tag" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.storm} onChange={(e) => setParam('storm', e.target.value)}>
           <option value="">All storm tags</option>
           {stormTags.data?.map((t) => (
             <option key={t} value={t}>
@@ -97,7 +98,7 @@ export function ContactsPage() {
             </option>
           ))}
         </select>
-        <select aria-label="Filter by stage" className={cx(inputClass, 'w-auto py-1.5')} value={filters.stage} onChange={(e) => setParam('stage', e.target.value)}>
+        <select aria-label="Filter by stage" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.stage} onChange={(e) => setParam('stage', e.target.value)}>
           <option value="">All stages</option>
           {STAGES.map((s) => (
             <option key={s} value={s}>

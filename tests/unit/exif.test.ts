@@ -17,6 +17,13 @@ describe('EXIF reading', () => {
     expect(exifLocalToIso('0000:00:00 00:00:00', null, 0)).toBeNull();
   });
 
+  it('uses the device time zone as it was on the photo date (daylight saving)', () => {
+    // Uploaded in November (EST, offset 300) but taken in June (EDT, UTC-4).
+    expect(exifLocalToIso('2026:06:02 16:05:00', null, 300, 'America/New_York')).toBe('2026-06-02T20:05:00.000Z');
+    expect(exifLocalToIso('2026:12:02 16:05:00', null, 240, 'America/New_York')).toBe('2026-12-02T21:05:00.000Z');
+    expect(exifLocalToIso('2026:06:02 16:05:00', null, 300, 'Not/AZone')).toBe('2026-06-02T21:05:00.000Z');
+  });
+
   it('rejects empty GPS fixes', () => {
     expect(validCoord(0, 0)).toBeNull();
     expect(validCoord(91, 0)).toBeNull();

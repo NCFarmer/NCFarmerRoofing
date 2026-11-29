@@ -97,11 +97,17 @@ export function shareRoutes(app: FastifyInstance, { db, storage }: Ctx) {
     return rows.filter((p) => p.jobId === link.jobId);
   };
 
+  // Answers 200 even for unknown or turned-off links so the gallery page can say so plainly.
   app.get('/api/public/share/:token', async (req) => {
-    const link = activeLink((req.params as { token: string }).token);
+    const token = (req.params as { token: string }).token;
+    const found = db.select().from(shareLinks).where(eq(shareLinks.token, token)).get();
+    if (!found) return { status: 'not_found', message: 'This link does not exist.' };
+    if (!found.active) return { status: 'inactive', message: 'This link is no longer active.' };
+    const link = activeLink(token);
     const { property } = loadJob(db, link.jobId);
     const company = db.select().from(settings).where(eq(settings.key, 'companyName')).get();
     return {
+      status: 'active',
       companyName: company?.value ?? '',
       address: formatAddress(property),
       photos: linkPhotos(link).map((p) => ({ id: p.id, caption: p.caption, takenAt: p.takenAt, album: p.album, width: p.width, height: p.height })),

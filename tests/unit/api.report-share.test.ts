@@ -11,7 +11,7 @@ afterAll(() => t.close());
 
 export async function pdfText(buf: Buffer): Promise<string> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useSystemFonts: false }).promise;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), useSystemFonts: false }).promise;
   let out = '';
   for (let i = 1; i <= doc.numPages; i++) {
     const content = await (await doc.getPage(i)).getTextContent();
@@ -90,9 +90,10 @@ describe('share links', () => {
 
     await t.as(OWNER).post(`/api/share-links/${some.id}/deactivate`);
     const off = await t.as(null).get(`/api/public/share/${some.token}`);
-    expect(off.status).toBe(410);
-    expect(off.json.message).toBe('This link is no longer active.');
+    expect(off.json).toEqual({ status: 'inactive', message: 'This link is no longer active.' });
     expect((await t.as(null).get(`/api/public/share/${some.token}/photos/${p2}/display`)).status).toBe(410);
-    expect((await t.as(null).get('/api/public/share/does-not-exist')).status).toBe(404);
+    expect((await t.as(null).get('/api/public/share/does-not-exist')).json.status).toBe('not_found');
+    // The other link is unaffected.
+    expect((await t.as(null).get(`/api/public/share/${all.token}`)).json.status).toBe('active');
   });
 });

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { api, ApiError } from '../api';
+import { api, errorText } from '../api';
 import { ALBUM_LABELS, type Album } from '../../../shared/constants';
 import { fmtDateTime } from '../format';
 import { Spinner } from '../components/ui';
 
 interface Gallery {
+  status: 'active' | 'inactive' | 'not_found';
+  message?: string;
   companyName: string;
   address: string;
   photos: { id: number; caption: string | null; takenAt: string; album: Album }[];
@@ -31,12 +33,11 @@ export function PublicGallery() {
   }, [open, q.data]);
 
   if (q.isLoading) return <Spinner />;
-  if (q.error) {
-    const inactive = q.error instanceof ApiError && q.error.status === 410;
+  if (q.error || (q.data && q.data.status !== 'active')) {
     return (
       <div className="flex min-h-dvh items-center justify-center p-6">
         <p className="text-center text-lg font-medium text-slate-700" role="alert">
-          {inactive ? 'This link is no longer active.' : 'This link does not exist.'}
+          {q.data?.message ?? errorText(q.error)}
         </p>
       </div>
     );

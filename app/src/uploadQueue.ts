@@ -19,6 +19,7 @@ export interface QueueItem {
   lat: number | null;
   lng: number | null;
   tzOffset: number;
+  timeZone: string;
   takenByUserId: number;
   createdAt: string;
   attempts: number;
@@ -126,6 +127,7 @@ export function flush(includeFailed = false): Promise<void> {
         form.append('clientId', item.id);
         form.append('takenAt', item.takenAt);
         form.append('tzOffset', String(item.tzOffset));
+        if (item.timeZone) form.append('timeZone', item.timeZone);
         form.append('takenByUserId', String(item.takenByUserId));
         if (item.lat !== null && item.lng !== null) {
           form.append('lat', String(item.lat));

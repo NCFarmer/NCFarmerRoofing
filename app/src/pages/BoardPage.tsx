@@ -23,7 +23,7 @@ import { useAssignable, useMoveStage, useStormTags } from '../hooks';
 import { useSession } from '../session';
 import { daysLabel } from '../format';
 import { StageSelect } from '../components/StageSelect';
-import { Badge, Button, ErrorBox, Segmented, Spinner, cx, inputClass } from '../components/ui';
+import { Badge, Button, ErrorBox, Segmented, Spinner, cx, inputNarrow } from '../components/ui';
 
 const collision: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
@@ -171,7 +171,7 @@ export function BoardPage() {
       </div>
 
       <div className="flex flex-wrap items-end gap-2 px-4 pb-3" role="group" aria-label="Board filters">
-        <select aria-label="Filter by rep" className={cx(inputClass, 'w-auto py-1.5')} value={filters.rep} onChange={(e) => setParam('rep', e.target.value)}>
+        <select aria-label="Filter by rep" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.rep} onChange={(e) => setParam('rep', e.target.value)}>
           <option value="">All reps</option>
           {reps.data?.map((r) => (
             <option key={r.id} value={r.id}>
@@ -179,7 +179,7 @@ export function BoardPage() {
             </option>
           ))}
         </select>
-        <select aria-label="Filter by storm tag" className={cx(inputClass, 'w-auto py-1.5')} value={filters.storm} onChange={(e) => setParam('storm', e.target.value)}>
+        <select aria-label="Filter by storm tag" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.storm} onChange={(e) => setParam('storm', e.target.value)}>
           <option value="">All storm tags</option>
           {stormTags.data?.map((t) => (
             <option key={t} value={t}>
@@ -187,7 +187,7 @@ export function BoardPage() {
             </option>
           ))}
         </select>
-        <select aria-label="Filter by lead source" className={cx(inputClass, 'w-auto py-1.5')} value={filters.source} onChange={(e) => setParam('source', e.target.value)}>
+        <select aria-label="Filter by lead source" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.source} onChange={(e) => setParam('source', e.target.value)}>
           <option value="">All lead sources</option>
           {LEAD_SOURCES.map((s) => (
             <option key={s} value={s}>

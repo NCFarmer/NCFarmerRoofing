@@ -132,7 +132,7 @@ describe('site password', () => {
     const cookie = String(ok.raw.headers['set-cookie']).split(';')[0];
     expect((await s.as(OWNER).raw(OWNER, 'GET', '/api/contacts', undefined, { cookie })).status).toBe(200);
     // Public share routes are reachable without the password.
-    expect((await s.as(null).get('/api/public/share/missing')).status).toBe(404);
+    expect((await s.as(null).get('/api/public/share/missing')).json.status).toBe('not_found');
     await s.close();
   });
 });

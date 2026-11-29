@@ -49,6 +49,9 @@ export function Field({ label, children, error, hint }: { label: string; childre
 export const inputClass =
   'w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200 aria-[invalid=true]:border-red-500 disabled:bg-slate-100';
 
+/** Same look as inputClass but sized to its content (filters, toolbars). */
+export const inputNarrow = inputClass.replace('w-full ', '');
+
 export function Modal({
   title,
   onClose,

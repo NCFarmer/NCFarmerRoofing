@@ -4,7 +4,7 @@ import { api, errorText } from '../api';
 import type { DocumentItem, JobDetail } from '../types';
 import { DOC_TYPES, DOC_TYPE_LABELS, type DocType } from '../../../shared/constants';
 import { fmtDateTime, fmtSize } from '../format';
-import { Button, ConfirmDialog, ErrorBox, Field, Spinner, cx, inputClass, useToast } from './ui';
+import { Button, ConfirmDialog, ErrorBox, Field, Spinner, cx, inputClass, useToast, inputNarrow } from './ui';
 import { DocPreview } from './DocPreview';
 
 export function FilesTab({ job }: { job: JobDetail }) {
@@ -65,7 +65,7 @@ export function FilesTab({ job }: { job: JobDetail }) {
         <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-3">
           <Field label="Document type">
             {(id) => (
-              <select id={id} className={cx(inputClass, 'w-auto')} value={type} onChange={(e) => setType(e.target.value as DocType)}>
+              <select id={id} className={cx(inputNarrow, 'w-auto')} value={type} onChange={(e) => setType(e.target.value as DocType)}>
                 <option value="">Choose type…</option>
                 {DOC_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -95,7 +95,7 @@ export function FilesTab({ job }: { job: JobDetail }) {
       )}
 
       <div className="flex items-center gap-2">
-        <select aria-label="Filter by document type" className={cx(inputClass, 'w-auto py-1.5')} value={filter} onChange={(e) => setFilter(e.target.value as DocType | '')}>
+        <select aria-label="Filter by document type" className={cx(inputNarrow, 'w-auto py-1.5')} value={filter} onChange={(e) => setFilter(e.target.value as DocType | '')}>
           <option value="">All types</option>
           {DOC_TYPES.map((t) => (
             <option key={t} value={t}>

@@ -64,7 +64,7 @@ export function photoRoutes(app: FastifyInstance, { db, storage, config }: Ctx) 
       coords = validCoord(fields.lat, fields.lng);
     } else {
       // From the camera roll: the photo's own EXIF date and GPS. No GPS => no location (never a guess).
-      const meta = await readPhotoMeta(file.buffer, tz);
+      const meta = await readPhotoMeta(file.buffer, tz, fields.timeZone?.slice(0, 64) || null);
       takenAt = meta.takenAt ?? clientTime ?? new Date().toISOString();
       coords = meta.lat !== null && meta.lng !== null ? { lat: meta.lat, lng: meta.lng } : null;
     }

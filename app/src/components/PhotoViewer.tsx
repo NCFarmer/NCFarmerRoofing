@@ -44,8 +44,18 @@ export function PhotoViewer({
     setPrepared(null);
   }, [photo.id, photo.caption]);
 
-  const prev = () => index > 0 && onIndex(index - 1);
-  const next = () => index < photos.length - 1 && onIndex(index + 1);
+  // Tracks where we're heading, so quick repeated presses don't reuse a stale index.
+  const pos = useRef(index);
+  useEffect(() => {
+    pos.current = index;
+  }, [index]);
+  const go = (i: number) => {
+    if (i < 0 || i > photos.length - 1 || i === pos.current) return;
+    pos.current = i;
+    onIndex(i);
+  };
+  const prev = () => go(pos.current - 1);
+  const next = () => go(pos.current + 1);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

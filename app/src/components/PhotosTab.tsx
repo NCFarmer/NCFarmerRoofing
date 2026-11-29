@@ -9,7 +9,7 @@ import { useUploadQueue } from './OfflineBadge';
 import { useSession } from '../session';
 import { fmtDateTime, fmtLocation, localDay } from '../format';
 import { canCopyImage, canShareFiles, copyPhotoToClipboard, copyText, photoFiles, sharePhotos } from '../share';
-import { Badge, Button, ConfirmDialog, ErrorBox, Field, Modal, Spinner, cx, inputClass, useToast } from './ui';
+import { Badge, Button, ConfirmDialog, ErrorBox, Field, Modal, Spinner, cx, inputClass, useToast, inputNarrow } from './ui';
 import { PhotoViewer } from './PhotoViewer';
 
 function getPosition(): Promise<GeolocationPosition | null> {
@@ -290,6 +290,7 @@ export function PhotosTab({ job }: { job: JobDetail }) {
   const waitingHere = queue.items.filter((i) => i.jobId === job.id).length;
   const selectedIds = [...selected].filter((id) => all.some((p) => p.id === id));
   const selectedPhotos = all.filter((p) => selected.has(p.id));
+  const none = selectedIds.length === 0;
   const canDelete = job.permissions.edit || (user.role === 'crew' && selectedPhotos.every((p) => p.takenByUserId === user.id));
   const viewerId = Number(params.get('photo')) || null;
   const viewerIndex = viewerId ? visible.findIndex((p) => p.id === viewerId) : -1;
@@ -324,6 +325,7 @@ export function PhotosTab({ job }: { job: JobDetail }) {
         lat,
         lng,
         tzOffset: new Date().getTimezoneOffset(),
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
         takenByUserId: user.id,
       })),
     );
@@ -412,7 +414,7 @@ export function PhotosTab({ job }: { job: JobDetail }) {
         <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-3">
           <Field label="Album for new photos">
             {(id) => (
-              <select id={id} className={cx(inputClass, 'w-auto')} value={uploadAlbum} onChange={(e) => setUploadAlbum(e.target.value as Album)}>
+              <select id={id} className={cx(inputNarrow, 'w-auto')} value={uploadAlbum} onChange={(e) => setUploadAlbum(e.target.value as Album)}>
                 {ALBUMS.map((a) => (
                   <option key={a} value={a}>
                     {ALBUM_LABELS[a]}
@@ -464,7 +466,7 @@ export function PhotosTab({ job }: { job: JobDetail }) {
       )}
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Photo filters">
-        <select aria-label="Filter by album" className={cx(inputClass, 'w-auto py-1.5')} value={filters.album} onChange={(e) => setFilters({ ...filters, album: e.target.value })}>
+        <select aria-label="Filter by album" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.album} onChange={(e) => setFilters({ ...filters, album: e.target.value })}>
           <option value="">All albums</option>
           {ALBUMS.map((a) => (
             <option key={a} value={a}>
@@ -472,7 +474,7 @@ export function PhotosTab({ job }: { job: JobDetail }) {
             </option>
           ))}
         </select>
-        <select aria-label="Filter by tag" className={cx(inputClass, 'w-auto py-1.5')} value={filters.tag} onChange={(e) => setFilters({ ...filters, tag: e.target.value })}>
+        <select aria-label="Filter by tag" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.tag} onChange={(e) => setFilters({ ...filters, tag: e.target.value })}>
           <option value="">All tags</option>
           {PHOTO_TAGS.map((t) => (
             <option key={t} value={t}>
@@ -480,8 +482,8 @@ export function PhotosTab({ job }: { job: JobDetail }) {
             </option>
           ))}
         </select>
-        <input type="date" aria-label="Filter by date" className={cx(inputClass, 'w-auto py-1.5')} value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} />
-        <select aria-label="Filter by person" className={cx(inputClass, 'w-auto py-1.5')} value={filters.person} onChange={(e) => setFilters({ ...filters, person: e.target.value })}>
+        <input type="date" aria-label="Filter by date" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.date} onChange={(e) => setFilters({ ...filters, date: e.target.value })} />
+        <select aria-label="Filter by person" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.person} onChange={(e) => setFilters({ ...filters, person: e.target.value })}>
           <option value="">Everyone</option>
           {people.map(([id, name]) => (
             <option key={id} value={id}>
@@ -537,82 +539,89 @@ export function PhotosTab({ job }: { job: JobDetail }) {
           <Button small onClick={() => setSelected(new Set(visible.map((p) => p.id)))}>
             Select all
           </Button>
-          {selectedIds.length > 0 && (
+          {/* Every action stays in place (disabled until photos are picked) so the grid never jumps while selecting. */}
+          {job.permissions.editPhoto && (
             <>
-              {job.permissions.editPhoto && (
-                <>
-                  <select
-                    aria-label="Move to album"
-                    className={cx(inputClass, 'w-auto py-1 text-sm')}
-                    value={bulkAlbum}
-                    onChange={async (e) => {
-                      const album = e.target.value;
-                      setBulkAlbum('');
-                      if (album) await bulk({ action: 'move', album }, `Moved ${selectedIds.length} to ${ALBUM_LABELS[album as Album]}`);
-                    }}
-                  >
-                    <option value="">Move to album…</option>
-                    {ALBUMS.map((a) => (
-                      <option key={a} value={a}>
-                        {ALBUM_LABELS[a]}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Add tag"
-                    className={cx(inputClass, 'w-auto py-1 text-sm')}
-                    value={bulkTag}
-                    onChange={async (e) => {
-                      const tag = e.target.value;
-                      setBulkTag('');
-                      if (tag) await bulk({ action: 'tag', tag }, `Tagged ${selectedIds.length} "${tag}"`);
-                    }}
-                  >
-                    <option value="">Add tag…</option>
-                    {PHOTO_TAGS.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              )}
-              <Button small onClick={() => setDialog('copy')} disabled={busy}>
-                Copy to job
-              </Button>
-              {shareSupported && (
-                <Button small onClick={() => void shareSelected()}>
-                  {preparedShare ? 'Share now' : 'Share'}
-                </Button>
-              )}
-              {copySupported && selectedIds.length === 1 && (
-                <Button
-                  small
-                  onClick={async () => {
-                    try {
-                      await copyPhotoToClipboard(selectedIds[0]);
-                      toast('Photo copied. Paste it into a text or email.');
-                    } catch (err) {
-                      toast(errorText(err), 'error');
-                    }
-                  }}
-                >
-                  Copy
-                </Button>
-              )}
-              <a
-                href={`/api/photo-zip?ids=${selectedIds.join(',')}`}
-                download
-                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium hover:bg-slate-50"
+              <select
+                aria-label="Move to album"
+                disabled={none}
+                className={cx(inputNarrow, 'w-auto py-1 text-sm')}
+                value={bulkAlbum}
+                onChange={async (e) => {
+                  const album = e.target.value;
+                  setBulkAlbum('');
+                  if (album) await bulk({ action: 'move', album }, `Moved ${selectedIds.length} to ${ALBUM_LABELS[album as Album]}`);
+                }}
               >
-                Download
-              </a>
-              {canDelete && (
-                <Button small variant="danger" onClick={() => setDialog('delete')}>
-                  Delete
-                </Button>
-              )}
+                <option value="">Move to album…</option>
+                {ALBUMS.map((a) => (
+                  <option key={a} value={a}>
+                    {ALBUM_LABELS[a]}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Add tag"
+                disabled={none}
+                className={cx(inputNarrow, 'w-auto py-1 text-sm')}
+                value={bulkTag}
+                onChange={async (e) => {
+                  const tag = e.target.value;
+                  setBulkTag('');
+                  if (tag) await bulk({ action: 'tag', tag }, `Tagged ${selectedIds.length} "${tag}"`);
+                }}
+              >
+                <option value="">Add tag…</option>
+                {PHOTO_TAGS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
             </>
+          )}
+          <Button small onClick={() => setDialog('copy')} disabled={busy || none}>
+            Copy to job
+          </Button>
+          {shareSupported && (
+            <Button small disabled={none} onClick={() => void shareSelected()}>
+              {preparedShare ? 'Share now' : 'Share'}
+            </Button>
+          )}
+          {copySupported && (
+            <Button
+              small
+              disabled={selectedIds.length !== 1}
+              title="Copies one photo at a time; use Download for several"
+              onClick={async () => {
+                try {
+                  await copyPhotoToClipboard(selectedIds[0]);
+                  toast('Photo copied. Paste it into a text or email.');
+                } catch (err) {
+                  toast(errorText(err), 'error');
+                }
+              }}
+            >
+              Copy
+            </Button>
+          )}
+          {none ? (
+            <Button small disabled>
+              Download
+            </Button>
+          ) : (
+            <a
+              href={`/api/photo-zip?ids=${selectedIds.join(',')}`}
+              download
+              className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium hover:bg-slate-50"
+            >
+              Download
+            </a>
+          )}
+          {(job.permissions.edit || user.role === 'crew') && (
+            <Button small variant="danger" disabled={none || !canDelete} onClick={() => setDialog('delete')}>
+              Delete
+            </Button>
           )}
         </div>
       )}
