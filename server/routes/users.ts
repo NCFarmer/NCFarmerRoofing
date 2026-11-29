@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, asc, eq, ne } from 'drizzle-orm';
 import type { Ctx } from '../context';
 import { users, settings } from '../db/schema';
-import { SITE_COOKIE, cookieOptions, currentUser, requireRole, setUidCookie, siteToken } from '../auth';
+import { SITE_COOKIE, cookieOptions, currentUser, isSecure, requireRole, setUidCookie, siteToken } from '../auth';
 import { badRequest, HttpError, notFound, str, toId } from '../lib/http';
 import { ROLES, type Role } from '../../shared/constants';
 import { can } from '../lib/permissions';
@@ -29,7 +29,7 @@ export function userRoutes(app: FastifyInstance, { db, config }: Ctx) {
     if (typeof password !== 'string' || password !== config.sitePassword) {
       throw new HttpError(401, 'That password is not right.', { code: 'bad_site_password' });
     }
-    reply.setCookie(SITE_COOKIE, siteToken(config.sitePassword), cookieOptions(config.secureCookies));
+    reply.setCookie(SITE_COOKIE, siteToken(config.sitePassword), cookieOptions(isSecure(req, config.secureCookies)));
     return { ok: true };
   });
 
@@ -42,7 +42,7 @@ export function userRoutes(app: FastifyInstance, { db, config }: Ctx) {
     const userId = toId((req.body as { userId?: unknown })?.userId);
     const user = db.select().from(users).where(and(eq(users.id, userId), eq(users.active, true))).get();
     if (!user) throw notFound('User not found');
-    setUidCookie(reply, user.id, config.secureCookies);
+    setUidCookie(req, reply, user.id, config.secureCookies);
     return publicUser(user);
   });
 

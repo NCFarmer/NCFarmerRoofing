@@ -170,3 +170,30 @@ test('[R41] Report builder › photo checkboxes, captions and Generate PDF (down
   expect(docs).toHaveLength(1);
   expect(docs[0]).toMatchObject({ type: 'other', fileName: download.suggestedFilename() });
 });
+
+test('[A15] Public gallery › photo tap, next/previous, Download and Close', async ({ api, browser, baseURL }) => {
+  const c = await api.contact();
+  const a = await api.photo(c.jobId, 'roof-4.jpg');
+  await api.photo(c.jobId, 'roof-5.jpg');
+  await api.json('patch', `/api/photos/${a.id}`, { caption: 'Shared caption' });
+  const link = await api.json('post', `/api/jobs/${c.jobId}/share-links`, {});
+  const guest = await browser.newContext({ serviceWorkers: 'block', baseURL });
+  const g = await guest.newPage();
+  const errors: string[] = [];
+  g.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await g.goto(link.path);
+  await expect(g.getByTestId('public-photo')).toHaveCount(2);
+  await g.getByTestId('public-photo').first().click();
+  const dlg = g.getByRole('dialog', { name: 'Photo' });
+  await expect(dlg).toContainText('1 / 2');
+  await dlg.getByRole('button', { name: 'Next photo' }).click();
+  await expect(dlg).toContainText('2 / 2');
+  await dlg.getByRole('button', { name: 'Previous photo' }).click();
+  await expect(dlg).toContainText('1 / 2');
+  const [download] = await Promise.all([g.waitForEvent('download'), dlg.getByRole('link', { name: 'Download' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/\.jpg$/);
+  await dlg.getByRole('button', { name: '✕ Close' }).click();
+  await expect(dlg).toBeHidden();
+  expect(errors).toEqual([]);
+  await guest.close();
+});

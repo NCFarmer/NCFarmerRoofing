@@ -8,7 +8,7 @@
     "start": "node dist/server.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
-    "test": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e",
+    "test": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e && npm run verification",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "backup": "node dist/backup.mjs --once",
@@ -59,6 +59,6 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

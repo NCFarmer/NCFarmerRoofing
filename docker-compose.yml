@@ -1,0 +1,64 @@
+# One command: docker compose up -d
+# - app:    the CRM (API + web app), data in the crm-data volume at /data
+# - caddy:  HTTPS for $DOMAIN with an automatic free certificate
+# - backup: nightly backup of /data into ./backups, keeping 14 days
+# Settings come from .env (see .env.example); everything has a safe default.
+
+services:
+  app:
+    build: .
+    image: nc-farmer-roofing-crm:latest
+    restart: unless-stopped
+    environment:
+      DATA_DIR: /data
+      SITE_PASSWORD: ${SITE_PASSWORD:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+      TZ: ${TZ:-America/New_York}
+    volumes:
+      - crm-data:/data
+    ports:
+      # Direct access for local use and troubleshooting; only reachable from the server itself.
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  backup:
+    build: .
+    image: nc-farmer-roofing-crm:latest
+    restart: unless-stopped
+    depends_on:
+      - app
+    # Root so it can write to the ./backups folder on the host.
+    user: root
+    command: ["node", "dist/backup.mjs", "--daily"]
+    # The image's health check is for the web app; this container serves nothing.
+    healthcheck:
+      disable: true
+    environment:
+      DATA_DIR: /data
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      TZ: ${TZ:-America/New_York}
+    volumes:
+      - crm-data:/data
+      - ./backups:/backups
+
+volumes:
+  crm-data:
+  caddy-data:
+  caddy-config:

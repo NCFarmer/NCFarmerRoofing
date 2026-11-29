@@ -83,6 +83,11 @@ export function requireRole(req: FastifyRequest, ...roles: Role[]): User {
   return u;
 }
 
-export function setUidCookie(reply: FastifyReply, userId: number, secure: boolean) {
-  reply.setCookie(UID_COOKIE, String(userId), cookieOptions(secure));
+/** Secure cookies whenever the request came in over HTTPS (Caddy sets X-Forwarded-Proto). */
+export function isSecure(req: FastifyRequest, forced: boolean) {
+  return forced || req.protocol === 'https';
+}
+
+export function setUidCookie(req: FastifyRequest, reply: FastifyReply, userId: number, forced: boolean) {
+  reply.setCookie(UID_COOKIE, String(userId), cookieOptions(isSecure(req, forced)));
 }

@@ -1,4 +1,4 @@
-import { test, expect, OWNER, OWNER2 } from './fixtures';
+import { test, expect, OWNER, OWNER2, openDetails, isPhone } from './fixtures';
 import { STAGES, type Stage } from '../../shared/constants';
 
 test('[R23] Job page › Stage dropdown moves the job to every stage and logs it', async ({ page, signIn, api }) => {
@@ -24,6 +24,10 @@ test('[R24] Job page › Insurance fields + Save saves and shows the saved state
   await signIn(OWNER);
   await page.goto(`/jobs/${c.jobId}`);
   const form = page.getByRole('region', { name: 'Insurance details' });
+  // Folded on phones, open on desktop; the toggle works both ways.
+  const toggle = form.getByRole('button', { name: /Insurance and job details/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', isPhone(page) ? 'false' : 'true');
+  await openDetails(page);
   await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
   await form.getByLabel('Inspection date').fill('2026-06-01T09:30');
   await form.getByLabel('Insurance company').fill('State Farm');
@@ -60,8 +64,12 @@ test('[R24] Job page › Insurance fields + Save saves and shows the saved state
   expect(job.inspectionDate).toBe('2026-06-01T13:30:00.000Z');
   expect(job.adjusterMeetingDate).toBe('2026-06-10T18:00:00.000Z');
   await page.reload();
+  await openDetails(page);
   await expect(form.getByLabel('Claim number')).toHaveValue('SF-12345');
   await expect(form.getByLabel('Inspection date')).toHaveValue('2026-06-01T09:30');
+  // Folding shows a one-line summary.
+  await toggle.click();
+  await expect(toggle).toContainText('State Farm · Claim SF-12345 · Claim approved');
 });
 
 test('[R25] Job page › Denied actions: Request re-inspection, Appeal, Close as lost', async ({ page, signIn, api }) => {

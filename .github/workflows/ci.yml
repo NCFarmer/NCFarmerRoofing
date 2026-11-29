@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install the browser for end-to-end tests
+        run: npx playwright install --with-deps chromium
+      # Typecheck, unit/API tests, build, end-to-end tests at phone and desktop sizes, then VERIFICATION.md.
+      - run: npm test
+        env:
+          CI: '1'
+      - name: Keep test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            reports/
+            test-results/
+            VERIFICATION.md
+          retention-days: 14
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image
+        run: docker build -t nc-farmer-roofing-crm:ci .
+      - name: Start it and check it answers
+        run: |
+          docker run -d --name crm -p 3000:3000 nc-farmer-roofing-crm:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/api/health && exit 0; sleep 1; done
+          docker logs crm; exit 1

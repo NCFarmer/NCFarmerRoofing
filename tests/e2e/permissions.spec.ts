@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { test, expect, OWNER, REP, uid, type Api } from './fixtures';
+import { test, expect, OWNER, REP, uid, openDetails, type Api } from './fixtures';
 
 /** One lead owned by Paxton (rep) and one owned by another rep, plus office and crew users. */
 async function world(api: Api) {
@@ -35,12 +35,14 @@ test('[PERM] Sales rep › own leads editable; other leads view-only; no Setting
   // Own lead: full control.
   await page.goto(`/jobs/${w.own.jobId}`);
   await expect(page.getByLabel('Job stage')).toBeEnabled();
+  await openDetails(page);
   await expect(page.getByRole('region', { name: 'Insurance details' }).getByRole('button', { name: 'Save' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Take photo' })).toBeVisible();
   // Another rep's lead: visible, read-only.
   await page.goto(`/jobs/${w.other.jobId}`);
   await expect(page.getByRole('heading', { name: w.other.name })).toBeVisible();
   await expect(page.getByLabel('Job stage')).toBeDisabled();
+  await openDetails(page);
   await expect(page.getByRole('region', { name: 'Insurance details' }).getByRole('button', { name: 'Save' })).toHaveCount(0);
   await expect(page.getByLabel('Claim number')).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Take photo' })).toHaveCount(0);
@@ -91,6 +93,7 @@ test('[PERM] Crew › all jobs read-only, no stage moves, can take and upload ph
   await expect(page.getByRole('link', { name: '+ New lead' })).toHaveCount(0);
   await page.goto(`/jobs/${w.other.jobId}`);
   await expect(page.getByLabel('Job stage')).toBeDisabled();
+  await openDetails(page);
   await expect(page.getByLabel('Insurance company')).toBeDisabled();
   await expect(page.getByRole('region', { name: 'Insurance details' }).getByRole('button', { name: 'Save' })).toHaveCount(0);
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Upload' }).click()]);

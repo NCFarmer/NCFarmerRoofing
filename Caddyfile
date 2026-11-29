@@ -1,0 +1,7 @@
+# HTTPS in front of the app. Caddy gets and renews a free Let's Encrypt
+# certificate for $DOMAIN automatically (ports 80 and 443 must be open).
+# With DOMAIN=localhost it uses its own local certificate instead.
+{$DOMAIN:localhost} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}

@@ -67,6 +67,9 @@ function InsuranceSection({ job }: { job: JobDetail }) {
   const [justSaved, setJustSaved] = useState(false);
   const editable = job.permissions.edit;
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
+  // Open on desktop; folded on phones so the photos are one short scroll away.
+  const [open, setOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  const summary = [job.insuranceCompany, job.claimNumber && `Claim ${job.claimNumber}`, job.claimDecision && `Claim ${job.claimDecision}`].filter(Boolean).join(' · ');
 
   useEffect(() => {
     // Pick up changes made elsewhere, unless the person is mid-edit.
@@ -134,13 +137,23 @@ function InsuranceSection({ job }: { job: JobDetail }) {
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Insurance details">
-      <h2 className="mb-3 text-base font-semibold">Insurance and job details</h2>
+      <h2 className="text-base font-semibold">
+        <button type="button" aria-expanded={open} aria-controls="insurance-form" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 text-left">
+          <span aria-hidden className={cx('inline-block text-slate-500 transition-transform', open && 'rotate-90')}>
+            ▸
+          </span>
+          Insurance and job details
+          {!open && <span className="ml-auto truncate text-sm font-normal text-slate-500">{summary || 'Tap to open'}</span>}
+        </button>
+      </h2>
       <form
+        id="insurance-form"
+        hidden={!open}
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
-        className="flex flex-col gap-3"
+        className="mt-3 flex flex-col gap-3"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {text('inspectionDate', 'Inspection date', 'datetime-local')}

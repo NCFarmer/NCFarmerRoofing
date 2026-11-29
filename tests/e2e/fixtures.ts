@@ -144,3 +144,9 @@ export async function expectNoHorizontalScroll(page: Page) {
 }
 
 export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768;
+
+/** The insurance form is folded on phones; open it if needed. */
+export async function openDetails(page: Page) {
+  const toggle = page.getByRole('region', { name: 'Insurance details' }).getByRole('button', { name: /Insurance and job details/ });
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+}

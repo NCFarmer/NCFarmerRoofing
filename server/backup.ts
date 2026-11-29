@@ -71,6 +71,16 @@ function restore(archive: string) {
     fs.rmSync(path.join(DATA_DIR, 'uploads'), { recursive: true, force: true });
     fs.copyFileSync(path.join(work, 'crm.db'), path.join(DATA_DIR, 'crm.db'));
     fs.cpSync(path.join(work, 'uploads'), path.join(DATA_DIR, 'uploads'), { recursive: true });
+    // Restores usually run as root; give the files back to whoever owns the data folder (the app's user).
+    const { uid, gid } = fs.statSync(DATA_DIR);
+    const chown = (p: string) => {
+      fs.chownSync(p, uid, gid);
+      if (fs.statSync(p).isDirectory()) for (const f of fs.readdirSync(p)) chown(path.join(p, f));
+    };
+    if (typeof process.getuid === 'function' && process.getuid() === 0) {
+      chown(path.join(DATA_DIR, 'crm.db'));
+      chown(path.join(DATA_DIR, 'uploads'));
+    }
     console.log(`Restored ${file} into ${DATA_DIR}`);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
