@@ -57,3 +57,18 @@ export function fmtSize(bytes: number) {
 export function fullAddress(p: { street: string; city: string; state: string; zip: string }) {
   return `${p.street}, ${p.city}, ${p.state} ${p.zip}`;
 }
+
+/** $14,500 (cents shown only when there are some). */
+export function fmtMoney(cents: number | null | undefined) {
+  if (cents === null || cents === undefined) return '';
+  const whole = cents % 100 === 0;
+  return (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+}
+
+/** Compact for tight spots: $1.2M, $48K, $950. */
+export function fmtMoneyShort(cents: number) {
+  const d = cents / 100;
+  if (d >= 1_000_000) return `$${(d / 1_000_000).toFixed(d >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
+  if (d >= 10_000) return `$${Math.round(d / 1000)}K`;
+  return fmtMoney(Math.round(d) * 100);
+}

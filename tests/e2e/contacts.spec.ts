@@ -28,13 +28,14 @@ test('[R08] Contacts › Search box filters by name, phone or address as you typ
 
 test('[R09] Contacts › My leads / All contacts toggle (reps)', async ({ page, signIn, api }) => {
   const rep2 = await api.user(`Rep ${uid()}`, 'rep');
-  const mine = await api.contact({ assignedRepId: REP });
-  const theirs = await api.contact({ assignedRepId: rep2.id });
+  const first = `Tog${uid()}`; // a name only these two share, so the list stays short
+  const mine = await api.contact({ assignedRepId: REP, firstName: first });
+  const theirs = await api.contact({ assignedRepId: rep2.id, firstName: first });
   await signIn(REP);
   await page.goto('/contacts');
   const toggle = page.getByRole('group', { name: 'Which contacts' });
   await expect(toggle.getByRole('button', { name: 'My leads' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByLabel('Search contacts').fill('Pat Test');
+  await page.getByLabel('Search contacts').fill(first);
   await expect(page.getByTestId('contact-row').filter({ hasText: mine.name })).toHaveCount(1);
   await expect(page.getByTestId('contact-row').filter({ hasText: theirs.name })).toHaveCount(0);
   await toggle.getByRole('button', { name: 'All contacts' }).click();
@@ -235,11 +236,18 @@ test.describe('contact page', () => {
     await expect(page.getByTestId('property').nth(1).getByTestId('job-row')).toContainText('New lead');
   });
 
-  test('[R21] Contact page › + Add job adds a job to the chosen property', async ({ page, signIn, api }) => {
+  test('[R21] Contact page › + Another job asks first, then adds a job to the chosen property', async ({ page, signIn, api }) => {
     const c = await api.contact();
     await signIn(OWNER);
     await page.goto(`/contacts/${c.id}`);
-    await page.getByTestId('property').getByRole('button', { name: '+ Add job' }).click();
+    // Cancel: nothing is created (this is how the accidental duplicate happened before).
+    await page.getByTestId('property').getByRole('button', { name: '+ Another job' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Start another job here?' });
+    await expect(dlg).toContainText('already has a job');
+    await dlg.getByRole('button', { name: 'Cancel' }).click();
+    expect((await api.json('get', `/api/contacts/${c.id}`)).properties[0].jobs).toHaveLength(1);
+    await page.getByTestId('property').getByRole('button', { name: '+ Another job' }).click();
+    await dlg.getByRole('button', { name: 'Add another job' }).click();
     await expect(page).toHaveURL(/\/jobs\/\d+$/);
     const detail = await api.json('get', `/api/contacts/${c.id}`);
     expect(detail.properties[0].jobs).toHaveLength(2);

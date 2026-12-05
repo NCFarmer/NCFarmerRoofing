@@ -30,7 +30,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   }
   if (!res.ok) {
     const d = (data ?? {}) as Record<string, unknown>;
-    if (res.status === 401 && (d.code === 'user_required' || d.code === 'site_password_required')) {
+    // Signed out elsewhere (or a temporary password still to change): reload who's signed in.
+    if ((res.status === 401 && d.code === 'login_required') || (res.status === 403 && d.code === 'password_change_required')) {
       window.dispatchEvent(new CustomEvent('crm:auth', { detail: d.code }));
     }
     throw new ApiError(res.status, (d.message as string) || `Request failed (${res.status})`, d);

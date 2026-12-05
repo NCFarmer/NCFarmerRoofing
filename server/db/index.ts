@@ -1,10 +1,12 @@
 import Database from 'better-sqlite3';
+import { eq } from 'drizzle-orm';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as schema from './schema';
-import { DEFAULT_COMPANY_NAME, SEED_USERS } from '../../shared/constants';
+import { DEFAULT_COMPANY, SEED_USERS, STARTER_EMAIL_TEMPLATES } from '../../shared/constants';
+import { fillUsernames } from '../lib/usernames';
 
 export type DB = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
 
@@ -26,9 +28,19 @@ function seed(db: DB) {
   if (existing.length === 0) {
     db.insert(schema.users).values(SEED_USERS.map((u) => ({ ...u, active: true }))).run();
   }
-  const company = db.select().from(schema.settings).all();
-  if (!company.some((s) => s.key === 'companyName')) {
-    db.insert(schema.settings).values({ key: 'companyName', value: DEFAULT_COMPANY_NAME }).run();
+  fillUsernames(db);
+  // Starter email templates, made once (owners can change or delete them afterwards).
+  const seeded = db.select().from(schema.settings).where(eq(schema.settings.key, 'emailTemplatesSeeded')).get();
+  if (!seeded) {
+    db.insert(schema.emailTemplates).values(STARTER_EMAIL_TEMPLATES.map((t) => ({ ...t }))).run();
+    db.insert(schema.settings).values({ key: 'emailTemplatesSeeded', value: new Date().toISOString() }).run();
+  }
+  // Company details for the header, reports and invoices: filled in wherever still empty.
+  const saved = new Map(db.select().from(schema.settings).all().map((r) => [r.key, r.value]));
+  for (const [key, value] of Object.entries(DEFAULT_COMPANY)) {
+    if (!saved.get(key)) {
+      db.insert(schema.settings).values({ key, value }).onConflictDoUpdate({ target: schema.settings.key, set: { value } }).run();
+    }
   }
 }
 

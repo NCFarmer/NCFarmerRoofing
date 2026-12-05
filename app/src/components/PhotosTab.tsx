@@ -8,9 +8,10 @@ import { enqueue } from '../uploadQueue';
 import { useUploadQueue } from './OfflineBadge';
 import { useSession } from '../session';
 import { fmtDateTime, fmtLocation, localDay } from '../format';
-import { canCopyImage, canShareFiles, copyPhotoToClipboard, copyText, photoFiles, sharePhotos } from '../share';
+import { canCopyImage, canShareFiles, copyPhotosToClipboard, copyText, photoFiles, sharePhotos } from '../share';
 import { Badge, Button, ConfirmDialog, ErrorBox, Field, Modal, Spinner, cx, inputClass, useToast, inputNarrow } from './ui';
 import { PhotoViewer } from './PhotoViewer';
+import { useUpdateParams } from '../useUpdateParams';
 
 function getPosition(): Promise<GeolocationPosition | null> {
   return new Promise((resolve) => {
@@ -258,7 +259,7 @@ export function PhotosTab({ job }: { job: JobDetail }) {
   const toast = useToast();
   const photos = usePhotos(job.id);
   const queue = useUploadQueue();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const [uploadAlbum, setUploadAlbum] = useState<Album>('inspection');
   const [filters, setFilters] = useState({ album: '', tag: '', date: '', person: '' });
   const [selecting, setSelecting] = useState(false);
@@ -267,6 +268,7 @@ export function PhotosTab({ job }: { job: JobDetail }) {
   const [bulkAlbum, setBulkAlbum] = useState('');
   const [bulkTag, setBulkTag] = useState('');
   const [busy, setBusy] = useState(false);
+  const [copying, setCopying] = useState(false);
   const [preparedShare, setPreparedShare] = useState<File[] | null>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const rollInput = useRef<HTMLInputElement>(null);
@@ -394,16 +396,9 @@ export function PhotosTab({ job }: { job: JobDetail }) {
     }
   };
 
-  const openViewer = (id: number) => {
-    const next = new URLSearchParams(params);
-    next.set('photo', String(id));
-    setParams(next, { replace: true });
-  };
-  const closeViewer = () => {
-    const next = new URLSearchParams(params);
-    next.delete('photo');
-    setParams(next, { replace: true });
-  };
+  const updateParams = useUpdateParams();
+  const openViewer = (id: number) => updateParams({ photo: String(id) });
+  const closeViewer = () => updateParams({ photo: null });
 
   if (photos.isLoading) return <Spinner />;
   if (photos.error) return <ErrorBox error={photos.error} />;
@@ -514,6 +509,18 @@ export function PhotosTab({ job }: { job: JobDetail }) {
             {selecting ? 'Done selecting' : 'Select'}
           </Button>
         )}
+        {all.length > 0 && !selecting && (
+          // One tap: turn on selection with every photo (matching the filters) already picked.
+          <Button
+            small
+            onClick={() => {
+              setSelecting(true);
+              setSelected(new Set(visible.map((p) => p.id)));
+            }}
+          >
+            Select all
+          </Button>
+        )}
         {all.length >= 2 && (
           <Button small onClick={() => setDialog('before-after')}>
             Before and after
@@ -591,18 +598,21 @@ export function PhotosTab({ job }: { job: JobDetail }) {
           {copySupported && (
             <Button
               small
-              disabled={selectedIds.length !== 1}
-              title="Copies one photo at a time; use Download for several"
+              disabled={none || copying}
               onClick={async () => {
+                setCopying(true);
                 try {
-                  await copyPhotoToClipboard(selectedIds[0]);
-                  toast('Photo copied. Paste it into a text or email.');
+                  // Keep the grid's order, so they paste in the order they're shown.
+                  await copyPhotosToClipboard(visible.filter((p) => selected.has(p.id)));
+                  toast(selectedIds.length === 1 ? 'Photo copied. Paste it into a text or email.' : `${selectedIds.length} photos copied. Paste them into your email.`);
                 } catch (err) {
                   toast(errorText(err), 'error');
+                } finally {
+                  setCopying(false);
                 }
               }}
             >
-              Copy
+              {copying ? 'Copying…' : 'Copy'}
             </Button>
           )}
           {none ? (

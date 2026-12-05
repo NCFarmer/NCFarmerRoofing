@@ -25,17 +25,17 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
-describe('no user picked', () => {
-  it('API calls ask the device to pick a user', async () => {
+describe('not signed in', () => {
+  it('API calls ask the device to sign in', async () => {
     const res = await t.as(null).get('/api/contacts');
     expect(res.status).toBe(401);
-    expect(res.json.code).toBe('user_required');
+    expect(res.json.code).toBe('login_required');
   });
   it('deactivated users can no longer act', async () => {
     const temp = (await t.as(OWNER).post('/api/users', { name: 'Temp', role: 'office' })).json.id;
     await t.as(OWNER).patch(`/api/users/${temp}`, { active: false });
     expect((await t.as(temp).get('/api/contacts')).status).toBe(401);
-    expect((await t.as(null).get('/api/users/active')).json.some((u: { id: number }) => u.id === temp)).toBe(false);
+    expect((await t.as(OWNER).get('/api/users')).json.find((u: { id: number }) => u.id === temp).active).toBe(false);
   });
 });
 
@@ -74,6 +74,48 @@ describe('sales rep', () => {
     expect((await t.as(REP).post(`/api/jobs/${otherJob}/photos`, photoForm('roof-4.jpg'))).status).toBe(403);
     expect((await t.as(REP).get(`/api/jobs/${otherJob}/photos`)).status).toBe(200);
   });
+  it('cannot edit or delete anything on another rep\'s contact or job, but can on their own', async () => {
+    // Set up as the owner: an extra job, a photo, a file and a share link on the other rep's lead.
+    const extra = (await t.as(OWNER).post(`/api/properties/${(await t.as(OWNER).get(`/api/contacts/${otherContact}`)).json.properties[0].id}/jobs`)).json.jobId;
+    const photo = (await t.as(OWNER).post(`/api/jobs/${otherJob}/photos`, photoForm('roof-4.jpg'))).json.id;
+    const fd = new FormData();
+    fd.append('type', 'permit');
+    fd.append('file', new File([fs.readFileSync('tests/fixtures/sample.pdf')], 'p.pdf', { type: 'application/pdf' }));
+    const doc = (await t.as(OWNER).post(`/api/jobs/${otherJob}/documents`, fd)).json.id;
+    const link = (await t.as(OWNER).post(`/api/jobs/${otherJob}/share-links`, {})).json.id;
+    const propertyId = (await t.as(OWNER).get(`/api/contacts/${otherContact}`)).json.properties[0].id;
+
+    const rep = t.as(REP);
+    const denied = [
+      await rep.put(`/api/contacts/${otherContact}`, contactBody({ assignedRepId: REP })),
+      await rep.post(`/api/contacts/${otherContact}/archive`),
+      await rep.post(`/api/contacts/${otherContact}/properties`, { street: '1 X St', city: 'Cary', state: 'NC', zip: '27513' }),
+      await rep.put(`/api/properties/${propertyId}`, { street: '1 X St', city: 'Cary', state: 'NC', zip: '27513' }),
+      await rep.post(`/api/properties/${propertyId}/jobs`),
+      await rep.put(`/api/jobs/${otherJob}`, { totalValue: '1' }),
+      await rep.post(`/api/jobs/${otherJob}/stage`, { stage: 'claim_filed' }),
+      await rep.del(`/api/jobs/${extra}`),
+      await rep.patch(`/api/photos/${photo}`, { caption: 'x' }),
+      await rep.del(`/api/photos/${photo}`),
+      await rep.post('/api/photos/bulk', { action: 'delete', ids: [photo] }),
+      await rep.patch(`/api/documents/${doc}`, { fileName: 'x' }),
+      await rep.del(`/api/documents/${doc}`),
+      await rep.post(`/api/share-links/${link}/deactivate`),
+      await rep.post(`/api/jobs/${otherJob}/report`, { items: [{ photoId: photo }] }),
+    ];
+    expect(denied.map((r) => r.status)).toEqual(denied.map(() => 403));
+    // Nothing changed.
+    expect((await t.as(OWNER).get(`/api/contacts/${otherContact}`)).json.archived).toBe(false);
+    expect((await t.as(OWNER).get(`/api/jobs/${extra}`)).status).toBe(200);
+    expect((await t.as(OWNER).get(`/api/jobs/${otherJob}/photos`)).json.some((p: { id: number }) => p.id === photo)).toBe(true);
+
+    // Their own lead: allowed.
+    const ownExtra = (await rep.post(`/api/properties/${(await rep.get(`/api/contacts/${ownContact}`)).json.properties[0].id}/jobs`)).json.jobId;
+    expect((await rep.put(`/api/jobs/${ownExtra}`, { totalValue: '9000' })).status).toBe(200);
+    expect((await rep.del(`/api/jobs/${ownExtra}`)).status).toBe(200);
+    expect((await rep.put(`/api/contacts/${ownContact}`, contactBody({ assignedRepId: REP }))).status).toBe(200);
+  });
+
   it('has no settings, users, feed or import', async () => {
     expect((await t.as(REP).get('/api/feed')).status).toBe(403);
     expect((await t.as(REP).put('/api/settings', { companyName: 'X' })).status).toBe(403);
@@ -119,20 +161,5 @@ describe('crew', () => {
     fd.append('file', new File([fs.readFileSync('tests/fixtures/sample.pdf')], 's.pdf', { type: 'application/pdf' }));
     expect((await t.as(crew).post(`/api/jobs/${ownJob}/documents`, fd)).status).toBe(403);
     expect((await t.as(crew).get('/api/feed')).status).toBe(403);
-  });
-});
-
-describe('site password', () => {
-  it('blocks the API until the shared password is entered; share links skip it', async () => {
-    const s = await import('./helpers').then((h) => h.makeApp({ sitePassword: 'hail-2026' }));
-    expect((await s.as(OWNER).get('/api/contacts')).status).toBe(401);
-    expect((await s.as(null).get('/api/bootstrap')).json.needSitePassword).toBe(true);
-    expect((await s.as(null).post('/api/site-login', { password: 'wrong' })).status).toBe(401);
-    const ok = await s.as(null).post('/api/site-login', { password: 'hail-2026' });
-    const cookie = String(ok.raw.headers['set-cookie']).split(';')[0];
-    expect((await s.as(OWNER).raw(OWNER, 'GET', '/api/contacts', undefined, { cookie })).status).toBe(200);
-    // Public share routes are reachable without the password.
-    expect((await s.as(null).get('/api/public/share/missing')).json.status).toBe('not_found');
-    await s.close();
   });
 });

@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
 import type { JobDetail } from '../types';
-import { STAGE_LABELS, type Stage } from '../../../shared/constants';
+import { JOB_TYPES, JOB_TYPE_LABELS, STAGE_LABELS, type Stage } from '../../../shared/constants';
 import { useMoveStage, useUsers } from '../hooks';
-import { directionsUrl, fmtDateTime, daysLabel, telHref } from '../format';
+import { directionsUrl, fmtDate, fmtDateTime, fmtMoney, daysLabel, localDay, telHref } from '../format';
 import { StageSelect } from '../components/StageSelect';
-import { Badge, Button, ErrorBox, Field, Spinner, cx, inputClass, useToast } from '../components/ui';
+import { Badge, Button, ConfirmDialog, ErrorBox, Field, Spinner, cx, inputClass, useToast } from '../components/ui';
 import { PhotosTab } from '../components/PhotosTab';
 import { FilesTab } from '../components/FilesTab';
+import { NotesTab } from '../components/NotesTab';
+import { InvoicesTab } from './InvoicePage';
+import { EmailDialog } from '../components/EmailDialog';
+import { useUpdateParams } from '../useUpdateParams';
 
 type InsuranceForm = {
+  jobType: string;
+  totalValue: string;
+  paidAt: string;
   inspectionDate: string;
   insuranceCompany: string;
   claimNumber: string;
@@ -39,6 +46,9 @@ function toLocalInput(iso: string | null) {
 
 function formFrom(j: JobDetail): InsuranceForm {
   return {
+    jobType: j.jobType,
+    totalValue: j.totalValueCents === null ? '' : String(j.totalValueCents / 100),
+    paidAt: j.paidAt ?? '',
     inspectionDate: toLocalInput(j.inspectionDate),
     insuranceCompany: j.insuranceCompany ?? '',
     claimNumber: j.claimNumber ?? '',
@@ -69,7 +79,15 @@ function InsuranceSection({ job }: { job: JobDetail }) {
   const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   // Open on desktop; folded on phones so the photos are one short scroll away.
   const [open, setOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
-  const summary = [job.insuranceCompany, job.claimNumber && `Claim ${job.claimNumber}`, job.claimDecision && `Claim ${job.claimDecision}`].filter(Boolean).join(' · ');
+  const summary = [
+    JOB_TYPE_LABELS[job.jobType],
+    job.totalValueCents !== null && fmtMoney(job.totalValueCents),
+    job.insuranceCompany,
+    job.claimNumber && `Claim ${job.claimNumber}`,
+    job.claimDecision && `Claim ${job.claimDecision}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   useEffect(() => {
     // Pick up changes made elsewhere, unless the person is mid-edit.
@@ -106,7 +124,10 @@ function InsuranceSection({ job }: { job: JobDetail }) {
         checked={form[k]}
         onChange={(e) => {
           setJustSaved(false);
-          setForm({ ...form, [k]: e.target.checked });
+          const next = { ...form, [k]: e.target.checked };
+          // Ticking Paid in full fills in today's date (editable); unticking clears it.
+          if (k === 'paidInFull') next.paidAt = e.target.checked ? form.paidAt || localDay(new Date().toISOString()) : '';
+          setForm(next);
         }}
         className="h-4 w-4"
       />
@@ -127,6 +148,10 @@ function InsuranceSection({ job }: { job: JobDetail }) {
       setSaved(form);
       setJustSaved(true);
       await qc.invalidateQueries({ queryKey: ['job', job.id] });
+      // Value, type and paid status show on the board, the contact page and the revenue wheels.
+      void qc.invalidateQueries({ queryKey: ['jobs'] });
+      void qc.invalidateQueries({ queryKey: ['contact', job.contact.id] });
+      void qc.invalidateQueries({ queryKey: ['revenue'] });
     } catch (err) {
       setError(errorText(err));
       toast(errorText(err), 'error');
@@ -156,6 +181,42 @@ function InsuranceSection({ job }: { job: JobDetail }) {
         className="mt-3 flex flex-col gap-3"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Job type">
+            {(id) => (
+              <select
+                id={id}
+                disabled={!editable}
+                className={inputClass}
+                value={form.jobType}
+                onChange={(e) => {
+                  setJustSaved(false);
+                  setForm({ ...form, jobType: e.target.value });
+                }}
+              >
+                {JOB_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {JOB_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Total job value ($)" hint="Counts toward YTD revenue once the job is paid in full.">
+            {(id) => (
+              <input
+                id={id}
+                inputMode="decimal"
+                placeholder="e.g. 14,500"
+                disabled={!editable}
+                className={inputClass}
+                value={form.totalValue}
+                onChange={(e) => {
+                  setJustSaved(false);
+                  setForm({ ...form, totalValue: e.target.value });
+                }}
+              />
+            )}
+          </Field>
           {text('inspectionDate', 'Inspection date', 'datetime-local')}
           {text('insuranceCompany', 'Insurance company')}
           {text('claimNumber', 'Claim number')}
@@ -210,6 +271,7 @@ function InsuranceSection({ job }: { job: JobDetail }) {
           {check('depreciationReceived', 'Depreciation received')}
           {check('paidInFull', 'Paid in full')}
         </div>
+        {form.paidInFull && <div className="sm:w-1/2">{text('paidAt', 'Paid date', 'date')}</div>}
         {error && (
           <p role="alert" className="text-sm text-red-700">
             {error}
@@ -256,16 +318,21 @@ function HistoryList({ job }: { job: JobDetail }) {
 export function JobPage() {
   const { id } = useParams();
   const jobId = Number(id);
-  const [params, setParams] = useSearchParams();
-  const tab = (['photos', 'files', 'history'] as const).find((t) => t === params.get('tab')) ?? 'photos';
+  const [params] = useSearchParams();
+  const updateParams = useUpdateParams();
+  const requested = (['photos', 'notes', 'files', 'invoices', 'history'] as const).find((t) => t === params.get('tab')) ?? 'photos';
   const qc = useQueryClient();
   const toast = useToast();
+  const navigate = useNavigate();
   const move = useMoveStage();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [emailing, setEmailing] = useState(false);
   const q = useQuery({ queryKey: ['job', jobId], queryFn: () => api.get<JobDetail>(`/api/jobs/${jobId}`) });
 
   if (q.isLoading) return <Spinner />;
   if (q.error || !q.data) return <ErrorBox error={q.error} />;
   const job = q.data;
+  const tab = requested === 'invoices' && !job.permissions.invoices ? 'photos' : requested;
   const name = `${job.contact.firstName} ${job.contact.lastName}`;
 
   const refresh = async () => {
@@ -294,12 +361,27 @@ export function JobPage() {
     }
   };
 
-  const setTab = (t: string) => {
-    const next = new URLSearchParams(params);
-    next.set('tab', t);
-    next.delete('photo');
-    setParams(next, { replace: true });
+  const deleteJob = async () => {
+    try {
+      await api.del(`/api/jobs/${jobId}`);
+      setConfirmDelete(false);
+      // Leave the page first, so nothing on it asks for the job that's gone.
+      navigate(`/contacts/${job.contact.id}`);
+      toast(`Job #${jobId} deleted`);
+      // The deleted job's own cached data is left to expire: removing it while the page is still
+      // on its way out would make the page ask the server for it again.
+      setTimeout(() => {
+        void qc.invalidateQueries({ queryKey: ['jobs'] });
+        void qc.invalidateQueries({ queryKey: ['contact', job.contact.id] });
+        void qc.invalidateQueries({ queryKey: ['contacts'] });
+        void qc.invalidateQueries({ queryKey: ['revenue'] });
+      }, 0);
+    } catch (err) {
+      toast(errorText(err), 'error');
+    }
   };
+
+  const setTab = (t: string) => updateParams({ tab: t, photo: null, note: null });
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 p-4">
@@ -319,9 +401,19 @@ export function JobPage() {
             <a href={directionsUrl(job.property.address)} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-800 underline">
               Directions
             </a>
+            {job.permissions.edit && (
+              <button type="button" className="font-medium text-brand-800 underline" onClick={() => setEmailing(true)}>
+                Email
+              </button>
+            )}
             <span className="text-slate-500">Rep: {job.contact.assignedRepName}</span>
             {job.stage === 'denied' && job.deniedAction === 'appeal' && <Badge tone="amber">Appealing</Badge>}
             {job.contact.archived && <Badge tone="amber">Contact archived</Badge>}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm" data-testid="job-value">
+            <Badge tone={job.jobType === 'retail' ? 'amber' : 'blue'}>{JOB_TYPE_LABELS[job.jobType]}</Badge>
+            {job.totalValueCents !== null && <span className="font-semibold">{fmtMoney(job.totalValueCents)}</span>}
+            {job.paidInFull && <Badge tone="green">Paid{job.paidAt ? ` ${fmtDate(job.paidAt)}` : ''}</Badge>}
           </div>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-72">
@@ -348,27 +440,37 @@ export function JobPage() {
               Reopen
             </Button>
           )}
+          {job.permissions.delete && job.contactJobCount > 1 && (
+            <Button small variant="ghost" className="self-start text-red-700" onClick={() => setConfirmDelete(true)}>
+              Delete this job
+            </Button>
+          )}
         </div>
       </div>
 
       <InsuranceSection job={job} />
 
       <div>
-        <div role="tablist" aria-label="Job sections" className="mb-3 flex gap-1 border-b border-slate-200">
+        <div role="tablist" aria-label="Job sections" className="scrollbar-thin mb-3 flex gap-1 overflow-x-auto border-b border-slate-200">
           {(
             [
               ['photos', 'Photos'],
+              ['notes', 'Notes'],
               ['files', 'Files'],
+              ['invoices', 'Invoices'],
               ['history', 'History'],
             ] as const
-          ).map(([key, label]) => (
+          )
+            // Invoices: owners, office and the assigned rep only.
+            .filter(([key]) => key !== 'invoices' || job.permissions.invoices)
+            .map(([key, label]) => (
             <button
               key={key}
               role="tab"
               type="button"
               aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className={cx('-mb-px border-b-2 px-4 py-2 text-sm font-medium', tab === key ? 'border-brand-700 text-brand-900' : 'border-transparent text-slate-500 hover:text-slate-800')}
+              className={cx('-mb-px shrink-0 border-b-2 px-3.5 py-2 text-sm font-medium', tab === key ? 'border-brand-700 text-brand-900' : 'border-transparent text-slate-500 hover:text-slate-800')}
             >
               {label}
             </button>
@@ -376,10 +478,31 @@ export function JobPage() {
         </div>
         <div role="tabpanel" aria-label={tab}>
           {tab === 'photos' && <PhotosTab job={job} />}
+          {tab === 'notes' && <NotesTab job={job} />}
           {tab === 'files' && <FilesTab job={job} />}
+          {tab === 'invoices' && <InvoicesTab job={job} />}
           {tab === 'history' && <HistoryList job={job} />}
         </div>
       </div>
+      {emailing && (
+        <EmailDialog
+          jobs={[{ id: job.id, label: `Job #${job.id}` }]}
+          defaultJobId={job.id}
+          contactId={job.contact.id}
+          homeownerName={name}
+          homeownerEmail={job.contact.email}
+          onClose={() => setEmailing(false)}
+        />
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Delete job #${job.id}?`}
+          message={`This removes job #${job.id} for ${name}, with its photos, files and stage history. The homeowner and their other ${job.contactJobCount - 1 === 1 ? 'job stay' : 'jobs stay'}.`}
+          confirmLabel="Delete job"
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => void deleteJob()}
+        />
+      )}
     </div>
   );
 }

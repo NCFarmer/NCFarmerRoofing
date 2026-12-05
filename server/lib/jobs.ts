@@ -16,7 +16,15 @@ export function createJobRow(db: Tx, propertyId: number, userId: number): Job {
  * Moves a job to any stage (nothing is required, for any role) and writes the
  * StageChange row. Moving to the stage it is already in is a no-op.
  */
+/** Today's calendar date (YYYY-MM-DD) in the server's time zone (TZ in docker-compose). */
+export function today(now = new Date()) {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
 export function moveStage(db: DB, job: Job, toStage: Stage, userId: number, extra: Partial<Job> = {}): Job {
+  // Reaching "Paid in full / Closed" ticks the Paid in full box, so the job counts toward revenue.
+  if (toStage === 'paid_in_full' && !job.paidInFull) extra = { ...extra, paidInFull: true, paidAt: job.paidAt ?? today() };
   return db.transaction((tx) => {
     if (job.stage === toStage) {
       if (Object.keys(extra).length === 0) return job;

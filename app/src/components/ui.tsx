@@ -110,6 +110,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   busy,
+  tone = 'danger',
 }: {
   title: string;
   message: ReactNode;
@@ -117,6 +118,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
   busy?: boolean;
+  tone?: 'danger' | 'primary';
 }) {
   return (
     <Modal
@@ -125,7 +127,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button onClick={onCancel}>Cancel</Button>
-          <Button variant="danger" onClick={onConfirm} disabled={busy}>
+          <Button variant={tone} onClick={onConfirm} disabled={busy}>
             {confirmLabel}
           </Button>
         </>
@@ -214,7 +216,7 @@ export function Segmented<T extends string>({
 export function Badge({ children, tone = 'slate' }: { children: ReactNode; tone?: 'slate' | 'green' | 'amber' | 'red' | 'blue' }) {
   const tones = {
     slate: 'bg-slate-100 text-slate-700',
-    green: 'bg-brand-100 text-brand-800',
+    green: 'bg-emerald-100 text-emerald-800',
     amber: 'bg-amber-100 text-amber-800',
     red: 'bg-red-100 text-red-800',
     blue: 'bg-blue-100 text-blue-800',

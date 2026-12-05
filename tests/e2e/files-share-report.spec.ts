@@ -18,8 +18,9 @@ test('[R42] Files tab › Upload + type picker saves each document type', async 
   }
   const docs = await api.json<any[]>('get', `/api/jobs/${c.jobId}/documents`);
   expect(docs.map((d) => d.type).sort()).toEqual([...DOC_TYPES].sort());
-  expect(docs.filter((d) => d.mimeType === 'application/pdf')).toHaveLength(4);
-  expect(docs.filter((d) => d.mimeType === 'image/jpeg')).toHaveLength(3);
+  // Types alternate between a PDF and a photo.
+  expect(docs.filter((d) => d.mimeType === 'application/pdf')).toHaveLength(Math.ceil(DOC_TYPES.length / 2));
+  expect(docs.filter((d) => d.mimeType === 'image/jpeg')).toHaveLength(Math.floor(DOC_TYPES.length / 2));
 });
 
 test('[R43] Files tab › Type filter shows only that type', async ({ page, signIn, api }) => {
@@ -114,7 +115,7 @@ test('[R34] Photos tab › Share link creates a public gallery link, copies it, 
   await g.getByTestId('public-photo').click();
   await expect(g.getByRole('dialog', { name: 'Photo' })).toBeVisible();
   await expect(g.getByRole('button', { name: 'Delete' })).toHaveCount(0); // read-only
-  await expect(g.getByText("Who's using this?")).toHaveCount(0);
+  await expect(g.getByRole('form', { name: 'Sign in' })).toHaveCount(0); // no sign-in needed
 
   // Turn off: the link stops working immediately.
   await page.getByTestId('share-link-row').getByRole('button', { name: 'Turn off' }).click();

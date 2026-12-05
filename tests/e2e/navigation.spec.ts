@@ -1,29 +1,5 @@
 import { test, expect, OWNER, REP, uid, expectNoHorizontalScroll, isPhone } from './fixtures';
 
-test('[R01] User picker › User name button sets the current user', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: "Who's using this?" })).toBeVisible();
-  await page.getByRole('button', { name: /Paxton Merriss/ }).click();
-  await expect(page.getByRole('heading', { name: "Who's using this?" })).toBeHidden();
-  await expect(page.getByTestId('current-user')).toContainText('Paxton Merriss');
-  // Remembered by cookie on this device.
-  await page.reload();
-  await expect(page.getByTestId('current-user')).toContainText('Paxton Merriss');
-  // Tapping the name reopens the picker; picking another user switches.
-  await page.getByTestId('current-user').click();
-  await page.getByRole('button', { name: /Nicholas Falk/ }).click();
-  await expect(page.getByTestId('current-user')).toContainText('Nicholas Falk');
-});
-
-test('[A02] User picker › Keep using the current user closes without switching', async ({ page, signIn }) => {
-  await signIn(REP);
-  await page.goto('/contacts');
-  await page.getByTestId('current-user').click();
-  await page.getByRole('button', { name: 'Keep using Paxton Merriss' }).click();
-  await expect(page.getByRole('heading', { name: "Who's using this?" })).toBeHidden();
-  await expect(page.getByTestId('current-user')).toContainText('Paxton Merriss');
-});
-
 test('[R51] Navigation › Board, Contacts, Photos feed, Settings (owner only)', async ({ page, signIn }) => {
   await signIn(OWNER);
   await page.goto('/');
@@ -54,11 +30,13 @@ test('[R51] Navigation › reps do not see Photos feed or Settings', async ({ pa
 });
 
 test('[LAYOUT] No horizontal scrolling on any main screen', async ({ page, signIn, api }) => {
+  test.slow(); // visits every screen in turn
   const c = await api.contact({ notes: 'A long note '.repeat(40), stormTag: `Storm ${uid()}` });
+  const inv = await api.json('post', `/api/jobs/${c.jobId}/invoices`);
   await api.photo(c.jobId);
   await api.document(c.jobId, 'permit');
   await signIn(OWNER);
-  for (const url of ['/', '/?view=list', '/contacts', '/contacts/new', `/contacts/${c.id}`, `/contacts/${c.id}/edit`, `/jobs/${c.jobId}`, `/jobs/${c.jobId}?tab=files`, `/jobs/${c.jobId}?tab=history`, `/jobs/${c.jobId}/report`, '/feed', '/settings', '/settings/import']) {
+  for (const url of ['/', '/?view=list', '/contacts', '/contacts/new', `/contacts/${c.id}`, `/contacts/${c.id}/edit`, `/jobs/${c.jobId}`, `/jobs/${c.jobId}?tab=files`, `/jobs/${c.jobId}?tab=history`, `/jobs/${c.jobId}/report`, '/feed', '/revenue', '/reminders', `/jobs/${c.jobId}?tab=notes`, `/jobs/${c.jobId}?tab=invoices`, `/jobs/${c.jobId}/invoices/${inv.id}`, '/settings', '/settings/import']) {
     await page.goto(url);
     await page.waitForLoadState('networkidle');
     await expectNoHorizontalScroll(page);

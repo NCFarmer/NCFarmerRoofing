@@ -1,14 +1,18 @@
 @import 'tailwindcss';
 
+/* Taken from the Farmer Roofing logo: barn red (#882527) for accents, logo black (#181818)
+   for primary buttons and links, olive (#5b5a3b) as a quiet secondary. */
 @theme {
-  --color-brand-50: #f0fdf4;
-  --color-brand-100: #dcfce7;
-  --color-brand-200: #bbf7d0;
-  --color-brand-500: #22c55e;
-  --color-brand-600: #16a34a;
-  --color-brand-700: #15803d;
-  --color-brand-800: #166534;
-  --color-brand-900: #14532d;
+  --color-brand-50: #faf3f3;
+  --color-brand-100: #f3e2e2;
+  --color-brand-200: #e6c3c4;
+  --color-brand-500: #a83c3e;
+  --color-brand-600: #962e30;
+  --color-brand-700: #882527;
+  --color-brand-800: #181818;
+  --color-brand-900: #0b0b0b;
+  --color-olive-600: #5b5a3b;
+  --color-olive-100: #ecebe0;
 }
 
 html,

@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { ZipArchive } from 'archiver';
 import type { Ctx } from '../context';
-import { contacts, jobs, photos, photoTags, properties, users, type Photo } from '../db/schema';
+import { contacts, jobs, photos, photoTags, properties, type Photo } from '../db/schema';
 import { currentUser } from '../auth';
 import { badRequest, forbidden, HttpError, notFound, toId } from '../lib/http';
 import { can } from '../lib/permissions';
@@ -69,13 +69,8 @@ export function photoRoutes(app: FastifyInstance, { db, storage, config }: Ctx) 
       coords = meta.lat !== null && meta.lng !== null ? { lat: meta.lat, lng: meta.lng } : null;
     }
 
-    // "Who took it": the user that was picked on the device when the photo was added.
-    let takenBy = me.id;
-    const claimed = Number(fields.takenByUserId);
-    if (Number.isInteger(claimed) && claimed > 0) {
-      const u = db.select().from(users).where(eq(users.id, claimed)).get();
-      if (u) takenBy = u.id;
-    }
+    // "Who took it" is the signed-in person sending the photo (the app won't sign out while photos wait to upload).
+    const takenBy = me.id;
 
     const stored = await storeImageFiles(storage, job.id, file.buffer, file.mimetype, file.filename);
     const row = db

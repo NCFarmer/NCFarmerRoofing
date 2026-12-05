@@ -8,6 +8,48 @@
       "when": 1795991277646,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796257383148,
+      "tag": "0001_job_value",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796348256755,
+      "tag": "0002_logins",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796349564744,
+      "tag": "0003_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796350564940,
+      "tag": "0004_invoices",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796430822542,
+      "tag": "0005_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796432278682,
+      "tag": "0006_microsoft",
+      "breakpoints": true
     }
   ]
 }

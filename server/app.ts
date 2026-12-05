@@ -17,6 +17,12 @@ import { documentRoutes } from './routes/documents';
 import { shareRoutes } from './routes/share';
 import { settingsRoutes } from './routes/settings';
 import { importRoutes } from './routes/import';
+import { revenueRoutes } from './routes/revenue';
+import { mapRoutes } from './routes/map';
+import { noteRoutes } from './routes/notes';
+import { invoiceRoutes } from './routes/invoices';
+import { emailRoutes } from './routes/email';
+import { microsoftRoutes } from './routes/microsoft';
 
 export interface BuildOptions extends Partial<AppConfig> {
   dataDir: string;
@@ -28,10 +34,12 @@ export interface BuildOptions extends Partial<AppConfig> {
 export async function buildApp(opts: BuildOptions) {
   const config: AppConfig = {
     dataDir: opts.dataDir,
-    sitePassword: opts.sitePassword || undefined,
     maxUploadMb: opts.maxUploadMb ?? 50,
     publicDir: opts.publicDir,
     secureCookies: opts.secureCookies ?? false,
+    googleMapsApiKey: opts.googleMapsApiKey || undefined,
+    mail: opts.mail,
+    microsoft: opts.microsoft,
   };
   const db = openDb(config.dataDir, opts.migrationsDir ?? path.resolve('db/migrations'));
   const storage = opts.storage ?? new LocalDiskStorage(path.join(config.dataDir, 'uploads'));
@@ -47,7 +55,7 @@ export async function buildApp(opts: BuildOptions) {
 
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: config.maxUploadMb * 1024 * 1024, files: 1, fields: 30 } });
-  registerAuth(app, db, config.sitePassword);
+  registerAuth(app, db, config.secureCookies);
 
   app.setErrorHandler((err: FastifyError | HttpError, req, reply) => {
     if (err instanceof HttpError) return reply.code(err.statusCode).send({ message: err.message, ...err.extra });
@@ -70,6 +78,12 @@ export async function buildApp(opts: BuildOptions) {
   shareRoutes(app, ctx);
   settingsRoutes(app, ctx);
   importRoutes(app, ctx);
+  revenueRoutes(app, ctx);
+  mapRoutes(app, ctx);
+  noteRoutes(app, ctx);
+  invoiceRoutes(app, ctx);
+  emailRoutes(app, ctx);
+  microsoftRoutes(app, ctx);
 
   const publicDir = config.publicDir;
   const indexHtml = publicDir ? path.join(publicDir, 'index.html') : null;

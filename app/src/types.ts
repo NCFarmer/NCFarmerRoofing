@@ -7,10 +7,30 @@ export interface User {
   active: boolean;
 }
 
+export interface SelfUser extends User {
+  username: string | null;
+  email: string | null;
+  mustChangePassword: boolean;
+}
+
+/** A user as owners see it in Settings. */
+export interface ManagedUser extends User {
+  username: string | null;
+  email: string | null;
+  hasPassword: boolean;
+  mustChangePassword: boolean;
+  locked: boolean;
+  devices: number;
+}
+
 export interface Bootstrap {
-  needSitePassword: boolean;
-  user: User | null;
+  user: SelfUser | null;
   companyName: string | null;
+  logoUrl: string | null;
+  mapsKey: string | null;
+  mailFrom: string | null;
+  /** Set up for "Send from my Outlook" (null = not set up); email = this person's connected mailbox. */
+  outlook: { email: string | null } | null;
 }
 
 export interface BoardJob {
@@ -27,6 +47,9 @@ export interface BoardJob {
   leadSource: LeadSource;
   canMove: boolean;
   canUploadPhoto: boolean;
+  jobType: 'insurance' | 'retail';
+  totalValueCents: number | null;
+  contactJobCount: number;
 }
 
 export interface ContactListItem {
@@ -74,7 +97,18 @@ export interface ContactDetail {
     city: string;
     state: string;
     zip: string;
-    jobs: { id: number; stage: Stage; stageEnteredAt: string; claimNumber: string | null; createdAt: string }[];
+    lat: number | null;
+    lng: number | null;
+    jobs: {
+      id: number;
+      stage: Stage;
+      stageEnteredAt: string;
+      claimNumber: string | null;
+      createdAt: string;
+      jobType: 'insurance' | 'retail';
+      totalValueCents: number | null;
+      paidInFull: boolean;
+    }[];
   }[];
   documents: DocumentItem[];
 }
@@ -98,10 +132,14 @@ export interface JobDetail {
   acvReceived: boolean;
   depreciationReceived: boolean;
   paidInFull: boolean;
+  jobType: 'insurance' | 'retail';
+  totalValueCents: number | null;
+  paidAt: string | null;
+  contactJobCount: number;
   property: { id: number; street: string; city: string; state: string; zip: string; address: string };
-  contact: { id: number; firstName: string; lastName: string; phone: string; assignedRepId: number; assignedRepName: string; archived: boolean };
+  contact: { id: number; firstName: string; lastName: string; phone: string; email: string | null; assignedRepId: number; assignedRepName: string; archived: boolean };
   history: { id: number; fromStage: Stage | null; toStage: Stage; at: string; userId: number; userName: string }[];
-  permissions: { edit: boolean; uploadPhoto: boolean; editPhoto: boolean; manageDocuments: boolean; share: boolean };
+  permissions: { edit: boolean; uploadPhoto: boolean; editPhoto: boolean; manageDocuments: boolean; share: boolean; delete: boolean; invoices: boolean };
 }
 
 export interface PhotoItem {
@@ -144,6 +182,8 @@ export interface ShareLinkItem {
 export interface Settings {
   companyName: string;
   companyAddress: string;
+  companyPhone: string;
+  companyWebsite: string;
   logoUrl: string | null;
 }
 
@@ -155,4 +195,94 @@ export interface DuplicateMatch {
   archived: boolean;
   reasons: ('phone' | 'address')[];
   inFileRow?: number;
+}
+
+export interface RevenueSplit {
+  insuranceCents: number;
+  retailCents: number;
+  totalCents: number;
+  jobs: number;
+}
+
+export interface Revenue {
+  year: number;
+  period: 'year' | 'quarter' | 'all';
+  quarter: number | null;
+  from: string | null;
+  to: string | null;
+  company: RevenueSplit | null;
+  reps: (RevenueSplit & { id: number; name: string; active: boolean })[];
+  missingValue: number;
+}
+
+export interface NoteTask {
+  id: number;
+  assigneeId: number;
+  assigneeName: string;
+  assigneeUsername: string;
+  completedAt: string | null;
+}
+
+export interface Note {
+  id: number;
+  jobId: number;
+  body: string;
+  createdAt: string;
+  authorId: number;
+  authorName: string;
+  tasks: NoteTask[];
+  unknownMentions?: string[];
+}
+
+export interface Mentionable {
+  id: number;
+  name: string;
+  username: string;
+  role: string;
+}
+
+export interface Reminders {
+  tasks: { id: number; noteId: number; noteBody: string; createdAt: string; authorName: string; self: boolean; jobId: number; homeownerName: string; street: string }[];
+  updates: {
+    id: number;
+    kind: 'mention' | 'task_done';
+    createdAt: string;
+    read: boolean;
+    taskId: number;
+    noteId: number;
+    noteSnippet: string;
+    byName: string;
+    jobId: number;
+    homeownerName: string;
+    street: string;
+  }[];
+  unreadUpdates: number;
+}
+
+export interface InvoiceItem {
+  key: string;
+  title: string;
+  description: string;
+  amountCents: number;
+}
+
+export interface Invoice {
+  id: number;
+  jobId: number;
+  number: number;
+  issuedOn: string;
+  items: InvoiceItem[];
+  depositCents: number | null;
+  finalKind: 'due' | 'paid';
+  finalCents: number;
+  finalIsAuto: boolean;
+  totalCents: number;
+  notes: string | null;
+  createdByName: string;
+  createdAt: string;
+  updatedAt: string;
+  sentAt: string | null;
+  sentVia: string | null;
+  sentTo: string | null;
+  publicPath: string;
 }

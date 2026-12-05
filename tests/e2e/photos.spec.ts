@@ -80,7 +80,7 @@ test.describe('filters, selection and viewer', () => {
   test('[R30] Photos tab › Album, tag, date and person filters show only matching photos', async ({ page, signIn, api }) => {
     const c = await api.contact();
     const p1 = await api.photo(c.jobId, 'roof-gps.jpg', { album: 'inspection' });
-    const p2 = await api.photo(c.jobId, 'roof-nogps.jpg', { album: 'build', takenByUserId: String(REP), tzOffset: '240' });
+    const p2 = await api.as(REP).photo(c.jobId, 'roof-nogps.jpg', { album: 'build', tzOffset: '240' }); // taken by Paxton
     const p3 = await api.photo(c.jobId, 'roof-plain.jpg', { album: 'build', takenAt: '2026-07-04T16:00:00.000Z' });
     await api.json('post', `/api/photos/${p1.id}/tags`, { tag: 'hail damage' });
     await api.json('post', `/api/photos/${p2.id}/tags`, { tag: 'gutters' });
@@ -223,7 +223,7 @@ test.describe('filters, selection and viewer', () => {
     expect(shared.every((f: { type: string; size: number }) => f.type === 'image/jpeg' && f.size > 1000)).toBe(true);
   });
 
-  test('[R32] Photos tab › Share is hidden where the device cannot share files; single-photo Copy puts the image on the clipboard', async ({ page, signIn, api, context }) => {
+  test('[R32] Photos tab › Share is hidden where the device cannot share files; single-photo Copy puts the image on the clipboard (and email-ready HTML)', async ({ page, signIn, api, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const c = await api.contact();
     const p = await api.photo(c.jobId, 'roof-4.jpg');
@@ -237,11 +237,36 @@ test.describe('filters, selection and viewer', () => {
     await bar.getByRole('button', { name: 'Copy', exact: true }).click();
     await expect(page.getByText('Photo copied.')).toBeVisible();
     const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types));
-    expect(types).toContain('image/png');
-    // With two selected, Copy is off and Download (zip) is the way to take several.
-    await page.getByRole('button', { name: 'Select all' }).click();
-    await expect(bar.getByRole('button', { name: 'Copy', exact: true })).toBeDisabled();
+    expect(types).toEqual(expect.arrayContaining(['image/png', 'text/html']));
     await expect(bar.getByRole('link', { name: 'Download' })).toBeVisible();
+  });
+
+  test('[R56] Photos tab › Select all (one tap) then Copy puts every photo on the clipboard, ready to paste into an email', async ({ page, signIn, api, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const c = await api.contact();
+    const photos = [await api.photo(c.jobId, 'roof-4.jpg'), await api.photo(c.jobId, 'roof-5.jpg'), await api.photo(c.jobId, 'roof-gps.jpg')];
+    await api.json('patch', `/api/photos/${photos[1].id}`, { caption: 'Hail <hits> & bruising' });
+    await signIn(OWNER);
+    await page.goto(`/jobs/${c.jobId}`);
+    // One tap selects every photo.
+    await page.getByRole('button', { name: 'Select all' }).click();
+    await expect(page.getByTestId('selected-count')).toHaveText('3 selected');
+    const bar = page.getByRole('toolbar', { name: 'Selected photos' });
+    await bar.getByRole('button', { name: 'Copy', exact: true }).click();
+    await expect(page.getByText('3 photos copied. Paste them into your email.')).toBeVisible();
+    const html = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      return item.types.includes('text/html') ? (await item.getType('text/html')).text() : '';
+    });
+    const imgs = [...html.matchAll(/<img src="data:image\/jpeg;base64,([^"]+)"/g)].map((m) => m[1]);
+    expect(imgs).toHaveLength(3);
+    // Sized for email: each at most 1280 px wide.
+    for (const b64 of imgs) {
+      const w = await page.evaluate(async (data) => (await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${data}`)).blob())).width, b64);
+      expect(w).toBeLessThanOrEqual(1280);
+    }
+    // Captions come along, safely escaped.
+    expect(html).toContain('Hail &lt;hits&gt; &amp; bruising');
   });
 
   test('[R33] Photos tab › Before and after opens two chosen photos side by side', async ({ page, signIn, api }) => {
@@ -437,6 +462,6 @@ test.describe('filters, selection and viewer', () => {
     await page.getByRole('dialog', { name: 'Photo viewer' }).getByRole('button', { name: 'Copy', exact: true }).click();
     await expect(page.getByText('Photo copied.')).toBeVisible();
     const types = await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((i) => i.types));
-    expect(types).toContain('image/png');
+    expect(types).toEqual(expect.arrayContaining(['image/png', 'text/html']));
   });
 });

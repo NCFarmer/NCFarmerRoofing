@@ -7,7 +7,7 @@ import { currentUser, requireRole } from '../auth';
 import { badRequest, toId } from '../lib/http';
 import { can } from '../lib/permissions';
 import { readMultipart } from '../lib/multipart';
-import { forReport, normalizeLogo } from '../lib/images';
+import { forReport, logoIcon, normalizeLogo } from '../lib/images';
 import { formatAddress, loadJob } from '../lib/access';
 import { buildPhotoReport } from '../lib/report';
 import { userNames } from '../lib/contacts';
@@ -18,6 +18,20 @@ import { sendStored } from './photos';
 
 export function getSetting(db: DB, key: string) {
   return db.select().from(settings).where(eq(settings.key, key)).get()?.value ?? null;
+}
+
+/** Company details used on screens, reports and invoices. */
+export function companyInfo(db: DB) {
+  const logoKey = getSetting(db, 'logoKey');
+  return {
+    companyName: getSetting(db, 'companyName') || DEFAULT_COMPANY_NAME,
+    companyAddress: getSetting(db, 'companyAddress') ?? '',
+    companyPhone: getSetting(db, 'companyPhone') ?? '',
+    companyWebsite: getSetting(db, 'companyWebsite') ?? '',
+    logoKey,
+    // Public: the logo is shown on the sign-in screen and in shared galleries.
+    logoUrl: logoKey ? `/api/public/logo?v=${encodeURIComponent(logoKey)}` : null,
+  };
 }
 
 export function setSetting(db: DB, key: string, value: string | null) {
@@ -36,21 +50,19 @@ export function settingsRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/api/settings', async (req) => {
     currentUser(req);
-    const logoKey = getSetting(db, 'logoKey');
-    return {
-      companyName: getSetting(db, 'companyName') ?? DEFAULT_COMPANY_NAME,
-      companyAddress: getSetting(db, 'companyAddress') ?? '',
-      logoUrl: logoKey ? `/api/settings/logo?v=${encodeURIComponent(logoKey)}` : null,
-    };
+    const { logoKey: _key, ...info } = companyInfo(db);
+    return info;
   });
 
   app.put('/api/settings', async (req) => {
     requireRole(req, 'owner');
-    const b = (req.body ?? {}) as { companyName?: string; companyAddress?: string };
+    const b = (req.body ?? {}) as { companyName?: string; companyAddress?: string; companyPhone?: string; companyWebsite?: string };
     const name = String(b.companyName ?? '').trim();
     if (!name) throw badRequest('Company name is required.');
     setSetting(db, 'companyName', name.slice(0, 200));
     setSetting(db, 'companyAddress', String(b.companyAddress ?? '').trim().slice(0, 300));
+    if (b.companyPhone !== undefined) setSetting(db, 'companyPhone', String(b.companyPhone).trim().slice(0, 40));
+    if (b.companyWebsite !== undefined) setSetting(db, 'companyWebsite', String(b.companyWebsite).trim().slice(0, 200));
     return { ok: true };
   });
 
@@ -69,14 +81,47 @@ export function settingsRoutes(app: FastifyInstance, ctx: Ctx) {
     await storage.put(key, png);
     setSetting(db, 'logoKey', key);
     if (old) await storage.delete(old);
-    return { logoUrl: `/api/settings/logo?v=${encodeURIComponent(key)}` };
+    return { logoUrl: companyInfo(db).logoUrl };
   });
 
-  app.get('/api/settings/logo', async (req, reply) => {
-    currentUser(req);
+  // ---- Branding, public (used before signing in and by the phone's Home Screen) ----
+  app.get('/api/public/logo', async (_req, reply) => {
     const key = getSetting(db, 'logoKey');
-    if (!key) return reply.code(404).send({ message: 'No logo' });
+    if (!key || !(await storage.exists(key))) return reply.code(404).send({ message: 'No logo' });
     return sendStored(reply, storage, key, 'image/png');
+  });
+
+  const iconCache = new Map<string, Buffer>();
+  app.get('/api/public/icon/:size', async (req, reply) => {
+    const size = Number(String((req.params as { size: string }).size).replace(/\.png$/, ''));
+    if (![180, 192, 512].includes(size)) return reply.code(404).send({ message: 'Not found' });
+    const key = getSetting(db, 'logoKey');
+    // No logo uploaded yet: the built-in icon.
+    if (!key || !(await storage.exists(key))) return reply.redirect(size === 512 ? '/icon-512.png' : '/icon-192.png');
+    const cacheKey = `${key}:${size}`;
+    if (!iconCache.has(cacheKey)) iconCache.set(cacheKey, await logoIcon(await storage.getBuffer(key), size));
+    reply.header('Content-Type', 'image/png').header('Cache-Control', 'no-cache');
+    return reply.send(iconCache.get(cacheKey));
+  });
+
+  // The installed app's name and icons come from Settings, so the Home Screen shows your logo.
+  app.get('/api/public/manifest.webmanifest', async (_req, reply) => {
+    const { companyName } = companyInfo(db);
+    reply.header('Content-Type', 'application/manifest+json').header('Cache-Control', 'no-cache');
+    return {
+      name: companyName,
+      short_name: companyName.length > 14 ? companyName.split(' ').slice(-2).join(' ') : companyName,
+      start_url: '/',
+      scope: '/',
+      display: 'standalone',
+      background_color: '#ffffff',
+      theme_color: '#181818',
+      icons: [
+        { src: '/api/public/icon/192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/api/public/icon/512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/api/public/icon/512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    };
   });
 
   // PDF photo report: downloads and is saved to the job's Files as "Other".

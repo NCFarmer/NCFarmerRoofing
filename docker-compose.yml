@@ -11,8 +11,16 @@ services:
     restart: unless-stopped
     environment:
       DATA_DIR: /data
-      SITE_PASSWORD: ${SITE_PASSWORD:-}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      MS_TENANT_ID: ${MS_TENANT_ID:-}
+      MS_CLIENT_ID: ${MS_CLIENT_ID:-}
+      MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       TZ: ${TZ:-America/New_York}
     volumes:
       - crm-data:/data

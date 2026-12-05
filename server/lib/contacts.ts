@@ -4,6 +4,7 @@ import { contacts, properties, users } from '../db/schema';
 import { LEAD_SOURCES, type LeadSource } from '../../shared/constants';
 import { normalizeState, phoneKey, sameAddress, samePhone, streetKey } from './normalize';
 import { formatAddress } from './access';
+import { validCoord } from './exif';
 
 export interface ContactFields {
   firstName: string;
@@ -21,6 +22,9 @@ export interface AddressFields {
   city: string;
   state: string;
   zip: string;
+  /** From the address suggestion that was picked; null when typed by hand (the map looks it up instead). */
+  lat: number | null;
+  lng: number | null;
 }
 
 const clean = (v: unknown, max = 500) => {
@@ -93,7 +97,8 @@ export function validateAddress(body: Record<string, unknown>): { values: Addres
   if (!state) errors.state = 'required';
   if (!zip) errors.zip = 'required';
   else if (!/^\d{5}(-\d{4})?$/.test(zip)) errors.zip = 'enter a 5-digit ZIP';
-  return { values: { street, city, state, zip }, errors };
+  const coords = validCoord(body.lat, body.lng);
+  return { values: { street, city, state, zip, lat: coords?.lat ?? null, lng: coords?.lng ?? null }, errors };
 }
 
 export interface DuplicateMatch {

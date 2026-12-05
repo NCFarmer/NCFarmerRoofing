@@ -9,8 +9,12 @@ afterAll(() => t.close());
 
 describe('contacts API', () => {
   it('seeds the three starting users', async () => {
-    const res = await t.as(null).get('/api/users/active');
-    expect(res.json.map((u: { name: string; role: string }) => `${u.name}:${u.role}`)).toEqual(['David McPherson:owner', 'Nicholas Falk:owner', 'Paxton Merriss:rep']);
+    const res = await t.as(OWNER).get('/api/users');
+    expect(res.json.map((u: { name: string; role: string; username: string }) => `${u.name}:${u.role}:${u.username}`)).toEqual([
+      'David McPherson:owner:david',
+      'Nicholas Falk:owner:nicholas',
+      'Paxton Merriss:rep:paxton',
+    ]);
   });
 
   it('requires the fields marked * and says which are missing', async () => {

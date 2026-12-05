@@ -12,7 +12,7 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": false,
     "noEmit": true,
-    "types": ["node"]
+    "types": ["node", "google.maps"]
   },
   "include": ["server", "app/src", "app/vite.config.ts", "tests", "scripts/*.ts", "shared", "playwright.config.ts", "vitest.config.ts", "drizzle.config.ts"]
 }

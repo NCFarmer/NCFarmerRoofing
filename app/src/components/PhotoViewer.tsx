@@ -4,7 +4,7 @@ import { api, errorText } from '../api';
 import type { JobDetail, PhotoItem } from '../types';
 import { ALBUM_LABELS, PHOTO_TAGS } from '../../../shared/constants';
 import { fmtDateTime, fmtLocation } from '../format';
-import { canCopyImage, canShareFiles, copyPhotoToClipboard, photoFiles, sharePhotos } from '../share';
+import { canCopyImage, canShareFiles, copyPhotosToClipboard, photoFiles, sharePhotos } from '../share';
 import { useSession } from '../session';
 import { Button, ConfirmDialog, cx, inputClass, useToast } from './ui';
 import { MarkupEditor } from './MarkupEditor';
@@ -259,7 +259,7 @@ export function PhotoViewer({
               small
               onClick={async () => {
                 try {
-                  await copyPhotoToClipboard(photo.id);
+                  await copyPhotosToClipboard([photo]);
                   toast('Photo copied. Paste it into a text or email.');
                 } catch (err) {
                   toast(errorText(err), 'error');

@@ -9,6 +9,7 @@ import { errorMessage, findDuplicates, userNames, validateAddress, validateConta
 import { createJobRow } from '../lib/jobs';
 import { phoneKey, streetKey } from '../lib/normalize';
 import { formatAddress } from '../lib/access';
+import { validCoord } from '../lib/exif';
 import { STAGES, type Stage } from '../../shared/constants';
 
 interface ListQuery {
@@ -148,9 +149,20 @@ export function contactRoutes(app: FastifyInstance, { db }: Ctx) {
         city: p.city,
         state: p.state,
         zip: p.zip,
+        lat: p.lat,
+        lng: p.lng,
         jobs: jobRows
           .filter((j) => j.propertyId === p.id)
-          .map((j) => ({ id: j.id, stage: j.stage, stageEnteredAt: j.stageEnteredAt, claimNumber: j.claimNumber, createdAt: j.createdAt })),
+          .map((j) => ({
+            id: j.id,
+            stage: j.stage,
+            stageEnteredAt: j.stageEnteredAt,
+            claimNumber: j.claimNumber,
+            createdAt: j.createdAt,
+            jobType: j.jobType,
+            totalValueCents: j.totalValueCents,
+            paidInFull: j.paidInFull,
+          })),
       })),
       documents: docs.map((d) => ({
         id: d.id,
@@ -221,6 +233,25 @@ export function contactRoutes(app: FastifyInstance, { db }: Ctx) {
     if (Object.keys(a.errors).length) throw badRequest(errorMessage(a.errors), { fields: a.errors });
     db.update(properties).set({ ...a.values, streetKey: streetKey(a.values.street) }).where(eq(properties.id, id)).run();
     return { id };
+  });
+
+  // Saves coordinates a map looked up for an address typed by hand, so it isn't looked up again.
+  // Anyone may fill in a missing location (it only follows from the address); changing an existing
+  // one needs edit rights on the contact.
+  app.patch('/api/properties/:id/location', async (req) => {
+    const me = currentUser(req);
+    const id = toId((req.params as { id: string }).id);
+    const p = db.select().from(properties).where(eq(properties.id, id)).get();
+    if (!p) throw notFound('Property not found');
+    const c = db.select().from(contacts).where(eq(contacts.id, p.contactId)).get()!;
+    const missing = p.lat === null || p.lng === null;
+    // Someone else already filled it in (two maps looking the same house up at once): nothing to do.
+    if (!missing && !can.editContact(me, c)) return { id, lat: p.lat, lng: p.lng };
+    const b = (req.body ?? {}) as { lat?: unknown; lng?: unknown };
+    const coords = validCoord(b.lat, b.lng);
+    if (!coords) throw badRequest('Invalid location');
+    db.update(properties).set(coords).where(eq(properties.id, id)).run();
+    return { id, ...coords };
   });
 
   app.post('/api/properties/:id/jobs', async (req) => {

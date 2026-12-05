@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Papa from 'papaparse';
-import { test, expect, OWNER, REP, FIX, uid, withLock } from './fixtures';
+import { test, expect, OWNER, REP, FIX, uid, withLock, authCookie } from './fixtures';
 import { pdfImageCount, pdfText } from '../unit/pdf-utils';
 
 test.describe('feed', () => {
@@ -21,47 +21,58 @@ test('[R46] Photos feed › Photo tap opens it in its job', async ({ page, signI
 });
 });
 
-test('[R47] Settings › Users: Add, Rename, Role, Deactivate; [A13] Reactivate', async ({ page, signIn, api }) => {
-  const name = `Casey ${uid()}`;
+test('[R47] Settings › Users: Add (temporary password), Edit, Role, Deactivate (confirm); [A13] Reactivate', async ({ page, signIn, api }) => {
+  const tag = uid();
+  const name = `Casey ${tag}`;
   await signIn(OWNER);
   await page.goto('/settings');
   const users = page.getByRole('region', { name: 'Users' });
-  await users.getByLabel('New user name').fill(name);
-  await users.getByLabel('Role', { exact: true }).selectOption('crew');
-  await users.getByRole('button', { name: 'Add user' }).click();
+  const add = users.getByRole('form', { name: 'Add user' });
+  await add.getByLabel('New user name').fill(name);
+  await add.getByLabel('Role', { exact: true }).selectOption('crew');
+  await add.getByLabel('Username (optional)').fill(`casey${tag}`);
+  await add.getByLabel('Email (optional)').fill(`casey${tag}@example.com`);
+  await add.getByRole('button', { name: 'Add user' }).click();
+
+  // The temporary password is shown once, to pass on.
+  const dlg = page.getByRole('dialog', { name: `Temporary password for ${name}` });
+  await expect(dlg.getByTestId('temp-username')).toHaveText(`casey${tag}`);
+  await expect(dlg.getByTestId('temp-password')).toHaveText(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+  await dlg.getByRole('button', { name: 'Done' }).click();
   const row = users.getByTestId('user-row').filter({ hasText: name });
-  await expect(row).toBeVisible();
+  await expect(row).toContainText('Temporary password');
   let u = (await api.json<any[]>('get', '/api/users')).find((x) => x.name === name);
-  expect(u).toMatchObject({ role: 'crew', active: true });
-  // The new user shows up in "Who's using this?".
-  expect((await api.json<any[]>('get', '/api/users/active')).some((x) => x.id === u.id)).toBe(true);
+  expect(u).toMatchObject({ role: 'crew', active: true, username: `casey${tag}`, email: `casey${tag}@example.com`, mustChangePassword: true });
 
   // A photo they took keeps their name after deactivation.
   const c = await api.contact();
   await api.as(u.id).photo(c.jobId);
 
-  await row.getByRole('button', { name: 'Rename' }).click();
-  await users.getByLabel(`New name for ${name}`).fill(`${name} Jr`);
-  await users.getByRole('button', { name: 'Save' }).click();
+  await row.getByRole('button', { name: 'Edit' }).click();
+  const editing = users.getByTestId('user-row').filter({ has: page.getByLabel('Username', { exact: true }) });
+  await editing.getByLabel('Name', { exact: true }).fill(`${name} Jr`);
+  await editing.getByLabel('Username', { exact: true }).fill(`caseyjr${tag}`);
+  await editing.getByRole('button', { name: 'Save' }).click();
   const renamed = users.getByTestId('user-row').filter({ hasText: `${name} Jr` });
-  await expect(renamed).toBeVisible();
+  await expect(renamed).toContainText(`caseyjr${tag}`);
 
   await renamed.getByLabel(`Role for ${name} Jr`).selectOption('office');
   await expect.poll(async () => (await api.json<any[]>('get', '/api/users')).find((x) => x.id === u.id).role).toBe('office');
 
   await renamed.getByRole('button', { name: 'Deactivate' }).click();
+  const confirm = page.getByRole('dialog', { name: `Deactivate ${name} Jr?` });
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  expect((await api.json<any[]>('get', '/api/users')).find((x) => x.id === u.id).active).toBe(true);
+  await renamed.getByRole('button', { name: 'Deactivate' }).click();
+  await confirm.getByRole('button', { name: 'Deactivate' }).click();
   await expect(renamed).toContainText('Deactivated');
   u = (await api.json<any[]>('get', '/api/users')).find((x) => x.id === u.id);
-  expect(u).toMatchObject({ name: `${name} Jr`, role: 'office', active: false });
-  // Gone from the picker, history kept.
-  await page.getByTestId('current-user').click();
-  await expect(page.getByRole('button', { name: new RegExp(name) })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Keep using Nicholas Falk' }).click();
+  expect(u).toMatchObject({ name: `${name} Jr`, role: 'office', active: false, devices: 0 });
   expect((await api.photos(c.jobId))[0].takenByName).toBe(`${name} Jr`);
 
   await renamed.getByRole('button', { name: 'Reactivate' }).click();
   await expect(renamed).not.toContainText('Deactivated');
-  expect((await api.json<any[]>('get', '/api/users/active')).some((x) => x.id === u.id)).toBe(true);
+  expect((await api.json<any[]>('get', '/api/users')).find((x) => x.id === u.id).active).toBe(true);
 });
 
 test('[R48] Settings › Company name, address and logo + Save are used on photo reports', async ({ page, signIn, api }) => {
@@ -72,27 +83,28 @@ test('[R48] Settings › Company name, address and logo + Save are used on photo
     await signIn(OWNER);
     await page.goto('/settings');
     const company = page.getByRole('region', { name: 'Company' });
-    await company.getByLabel('Company name').fill(`NC Farmer Roofing ${tag}`);
+    // The name stays the same (other tests running alongside expect it); the address is made unique.
+    await company.getByLabel('Company name').fill('NC Farmer Roofing');
     await company.getByLabel('Company address').fill(`${tag} Commerce Dr, Raleigh, NC 27604`);
     await company.getByLabel('Logo').setInputFiles(path.join(FIX, 'logo.png'));
     await expect(company.getByTestId('logo-preview')).toBeVisible();
     await company.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Company details saved')).toBeVisible();
     const s = await api.json('get', '/api/settings');
-    expect(s).toMatchObject({ companyName: `NC Farmer Roofing ${tag}`, companyAddress: `${tag} Commerce Dr, Raleigh, NC 27604` });
+    expect(s).toMatchObject({ companyName: 'NC Farmer Roofing', companyAddress: `${tag} Commerce Dr, Raleigh, NC 27604` });
     expect(s.logoUrl).toBeTruthy();
     await page.reload();
-    await expect(company.getByLabel('Company name')).toHaveValue(`NC Farmer Roofing ${tag}`);
+    await expect(company.getByLabel('Company address')).toHaveValue(`${tag} Commerce Dr, Raleigh, NC 27604`);
     await expect.poll(() => company.getByTestId('logo-preview').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
     // The next report carries them.
     const doc = await api.json('post', `/api/jobs/${c.jobId}/report`, { items: [{ photoId: p.id, caption: 'x' }] });
-    const pdf = Buffer.from(await (await api.ctx.get(`/api/documents/${doc.id}/file`, { headers: { cookie: `uid=${OWNER}` } })).body());
+    const pdf = Buffer.from(await (await api.ctx.get(`/api/documents/${doc.id}/file`, { headers: { cookie: authCookie(OWNER) } })).body());
     const text = await pdfText(pdf);
-    expect(text).toContain(`NC Farmer Roofing ${tag}`);
+    expect(text).toContain('NC Farmer Roofing');
     expect(text).toContain(`${tag} Commerce Dr, Raleigh, NC 27604`);
     expect(await pdfImageCount(pdf)).toBe(2); // the photo and the logo
-    await api.json('put', '/api/settings', { companyName: 'NC Farmer Roofing', companyAddress: '' });
+    await api.json('put', '/api/settings', { companyName: 'NC Farmer Roofing', companyAddress: '801 Hadley Rd, Raleigh, NC 27610', companyPhone: '919-691-5444', companyWebsite: 'NCFarmerRoofing.com' });
   });
 });
 

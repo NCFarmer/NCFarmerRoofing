@@ -10,12 +10,38 @@ const base = {
   updatedAt: text('updated_at').notNull().$defaultFn(now).$onUpdateFn(now),
 };
 
-export const users = sqliteTable('users', {
-  ...base,
-  name: text('name').notNull(),
-  role: text('role', { enum: ROLES }).notNull(),
-  active: integer('active', { mode: 'boolean' }).notNull().default(true),
-});
+export const users = sqliteTable(
+  'users',
+  {
+    ...base,
+    name: text('name').notNull(),
+    role: text('role', { enum: ROLES }).notNull(),
+    active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    // Sign-in. Username is unique (lower case); email may be shared by several people.
+    username: text('username'),
+    email: text('email'),
+    passwordHash: text('password_hash'),
+    mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
+    failedLogins: integer('failed_logins').notNull().default(0),
+    lockedUntil: text('locked_until'),
+  },
+  (t) => [uniqueIndex('users_username').on(t.username)],
+);
+
+/** One row per signed-in device. The cookie holds a random token; only its SHA-256 is stored. */
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    ...base,
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    lastSeenAt: text('last_seen_at').notNull(),
+    userAgent: text('user_agent'),
+  },
+  (t) => [uniqueIndex('sessions_token').on(t.tokenHash), index('sessions_user').on(t.userId)],
+);
 
 export const contacts = sqliteTable(
   'contacts',
@@ -81,6 +107,10 @@ export const jobs = sqliteTable(
     acvReceived: integer('acv_received', { mode: 'boolean' }).notNull().default(false),
     depreciationReceived: integer('depreciation_received', { mode: 'boolean' }).notNull().default(false),
     paidInFull: integer('paid_in_full', { mode: 'boolean' }).notNull().default(false),
+    // Revenue: a job counts toward YTD revenue in the year of paidAt once it is paid in full.
+    jobType: text('job_type', { enum: ['insurance', 'retail'] }).notNull().default('insurance'),
+    totalValueCents: integer('total_value_cents'),
+    paidAt: text('paid_at'),
   },
   (t) => [index('jobs_property').on(t.propertyId), index('jobs_stage').on(t.stage)],
 );
@@ -197,7 +227,150 @@ export const settings = sqliteTable(
   (t) => [uniqueIndex('settings_key').on(t.key)],
 );
 
+/** A note on a job (like Pipedrive's notes). @username mentions in the body become tasks. */
+export const notes = sqliteTable(
+  'notes',
+  {
+    ...base,
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    authorId: integer('author_id')
+      .notNull()
+      .references(() => users.id),
+    body: text('body').notNull(),
+  },
+  (t) => [index('notes_job').on(t.jobId)],
+);
+
+/** One per person @-mentioned in a note. Open until that person marks it complete. */
+export const tasks = sqliteTable(
+  'tasks',
+  {
+    ...base,
+    noteId: integer('note_id')
+      .notNull()
+      .references(() => notes.id, { onDelete: 'cascade' }),
+    assigneeId: integer('assignee_id')
+      .notNull()
+      .references(() => users.id),
+    completedAt: text('completed_at'),
+  },
+  (t) => [uniqueIndex('tasks_note_assignee').on(t.noteId, t.assigneeId), index('tasks_assignee').on(t.assigneeId)],
+);
+
+/** What shows in Reminders and is sent to phones: "mentioned you" and "completed your task". */
+export const notifications = sqliteTable(
+  'notifications',
+  {
+    ...base,
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['mention', 'task_done'] }).notNull(),
+    taskId: integer('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    readAt: text('read_at'),
+  },
+  (t) => [index('notifications_user').on(t.userId)],
+);
+
+/** A phone or computer that accepted notifications (Web Push). */
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    ...base,
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    // Signing that device out (or an owner's "Sign out everywhere") also stops its notifications.
+    sessionId: integer('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+  },
+  (t) => [uniqueIndex('push_endpoint').on(t.endpoint)],
+);
+
+/** A simple invoice for a job. Items are stored as JSON: [{ key, title, description, amountCents }]. */
+export const invoices = sqliteTable(
+  'invoices',
+  {
+    ...base,
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull(),
+    issuedOn: text('issued_on').notNull(),
+    items: text('items').notNull().default('[]'),
+    depositCents: integer('deposit_cents'),
+    finalKind: text('final_kind', { enum: ['due', 'paid'] }).notNull().default('due'),
+    finalCents: integer('final_cents'),
+    notes: text('notes'),
+    createdById: integer('created_by_id')
+      .notNull()
+      .references(() => users.id),
+    /** For the "view invoice" link in the email; the invoice can be opened without signing in. */
+    token: text('token').notNull(),
+    sentAt: text('sent_at'),
+    sentVia: text('sent_via'),
+    sentTo: text('sent_to'),
+  },
+  (t) => [uniqueIndex('invoices_number').on(t.number), uniqueIndex('invoices_token').on(t.token), index('invoices_job').on(t.jobId)],
+);
+
+/** Email templates (Settings). {{field}} placeholders are filled from the job and contact. */
+export const emailTemplates = sqliteTable('email_templates', {
+  ...base,
+  name: text('name').notNull(),
+  subject: text('subject').notNull(),
+  body: text('body').notNull(),
+});
+
+/** Every email sent from the CRM, or opened in Outlook/Gmail/etc. or copied from it, for the contact's history. */
+export const emailLog = sqliteTable(
+  'email_log',
+  {
+    ...base,
+    contactId: integer('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    jobId: integer('job_id').references(() => jobs.id, { onDelete: 'set null' }),
+    toAddress: text('to_address'),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    /** crm (sent by the CRM), outlook365, outlookcom, outlookapp, gmail, mailapp, copy */
+    via: text('via').notNull(),
+    templateName: text('template_name'),
+    attachment: text('attachment'),
+    sentById: integer('sent_by_id')
+      .notNull()
+      .references(() => users.id),
+  },
+  (t) => [index('email_log_contact').on(t.contactId)],
+);
+
+/** A person's connected Outlook (Microsoft 365) mailbox. The refresh token is stored encrypted. */
+export const microsoftAccounts = sqliteTable(
+  'microsoft_accounts',
+  {
+    ...base,
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    displayName: text('display_name'),
+    refreshTokenEnc: text('refresh_token_enc').notNull(),
+  },
+  (t) => [uniqueIndex('microsoft_accounts_user').on(t.userId)],
+);
+
 export type User = typeof users.$inferSelect;
+export type Session = typeof sessions.$inferSelect;
+export type Invoice = typeof invoices.$inferSelect;
 export type Contact = typeof contacts.$inferSelect;
 export type Property = typeof properties.$inferSelect;
 export type Job = typeof jobs.$inferSelect;

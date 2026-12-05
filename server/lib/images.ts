@@ -42,7 +42,24 @@ export function forReport(buf: Buffer) {
     .toBuffer({ resolveWithObject: true });
 }
 
-/** Logo normalized to PNG so pdf-lib can embed it. */
-export function normalizeLogo(buf: Buffer) {
-  return sharp(buf).resize(600, 600, { fit: 'inside', withoutEnlargement: true }).png().toBuffer();
+/** Logo as PNG (so PDFs can embed it), with empty margins trimmed so it sits tight in headers. */
+export async function normalizeLogo(buf: Buffer) {
+  const png = await sharp(buf).flatten({ background: '#ffffff' }).png().toBuffer();
+  let trimmed = png;
+  try {
+    trimmed = await sharp(png).trim({ threshold: 20 }).toBuffer();
+  } catch {
+    /* nothing to trim (e.g. a plain image) */
+  }
+  return sharp(trimmed).resize(900, 600, { fit: 'inside', withoutEnlargement: true }).png().toBuffer();
+}
+
+/** A square app icon from the logo: white background, a little padding. */
+export async function logoIcon(logo: Buffer, size: number) {
+  const inner = Math.round(size * 0.84);
+  const fitted = await sharp(logo).resize(inner, inner, { fit: 'inside' }).png().toBuffer();
+  return sharp({ create: { width: size, height: size, channels: 3, background: '#ffffff' } })
+    .composite([{ input: fitted, gravity: 'center' }])
+    .png()
+    .toBuffer();
 }

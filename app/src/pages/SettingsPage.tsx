@@ -2,86 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
-import type { User } from '../types';
-import { ROLES, ROLE_LABELS, type Role } from '../../../shared/constants';
-import { useSettings, useUsers } from '../hooks';
-import { Badge, Button, Field, Spinner, cx, inputClass, useToast, inputNarrow } from '../components/ui';
-
-function UserRow({ u, onChanged }: { u: User; onChanged: () => Promise<void> }) {
-  const toast = useToast();
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(u.name);
-
-  const patch = async (body: Partial<User>, msg: string) => {
-    try {
-      await api.patch(`/api/users/${u.id}`, body);
-      await onChanged();
-      toast(msg);
-      return true;
-    } catch (err) {
-      toast(errorText(err), 'error');
-      return false;
-    }
-  };
-
-  return (
-    <li data-testid="user-row" className={cx('flex flex-col gap-2 p-3 sm:flex-row sm:items-center', !u.active && 'bg-slate-50')}>
-      <div className="min-w-0 flex-1">
-        {editing ? (
-          <form
-            className="flex gap-2"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (await patch({ name }, 'Name saved')) setEditing(false);
-            }}
-          >
-            <input aria-label={`New name for ${u.name}`} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-            <Button small type="submit" variant="primary" disabled={!name.trim()}>
-              Save
-            </Button>
-            <Button
-              small
-              onClick={() => {
-                setName(u.name);
-                setEditing(false);
-              }}
-            >
-              Cancel
-            </Button>
-          </form>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="font-medium">{u.name}</span>
-            {!u.active && <Badge tone="amber">Deactivated</Badge>}
-          </div>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <select aria-label={`Role for ${u.name}`} className={cx(inputNarrow, 'w-auto py-1.5')} value={u.role} onChange={(e) => void patch({ role: e.target.value as Role }, 'Role changed')}>
-          {ROLES.map((r) => (
-            <option key={r} value={r}>
-              {ROLE_LABELS[r]}
-            </option>
-          ))}
-        </select>
-        {!editing && (
-          <Button small variant="ghost" onClick={() => setEditing(true)}>
-            Rename
-          </Button>
-        )}
-        {u.active ? (
-          <Button small onClick={() => void patch({ active: false }, `${u.name} deactivated`)}>
-            Deactivate
-          </Button>
-        ) : (
-          <Button small onClick={() => void patch({ active: true }, `${u.name} reactivated`)}>
-            Reactivate
-          </Button>
-        )}
-      </div>
-    </li>
-  );
-}
+import { useSettings } from '../hooks';
+import { UsersAdmin } from '../components/UsersAdmin';
+import { EmailTemplatesAdmin } from '../components/EmailTemplatesAdmin';
+import { Button, Field, Spinner, inputClass, useToast } from '../components/ui';
 
 function CompanySection() {
   const qc = useQueryClient();
@@ -89,6 +13,8 @@ function CompanySection() {
   const settings = useSettings();
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
+  const [phone, setPhone] = useState('');
+  const [website, setWebsite] = useState('');
   const [logo, setLogo] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,6 +24,8 @@ function CompanySection() {
     if (settings.data) {
       setName(settings.data.companyName);
       setAddress(settings.data.companyAddress);
+      setPhone(settings.data.companyPhone);
+      setWebsite(settings.data.companyWebsite);
     }
   }, [settings.data]);
 
@@ -112,7 +40,7 @@ function CompanySection() {
     e.preventDefault();
     setBusy(true);
     try {
-      await api.put('/api/settings', { companyName: name, companyAddress: address });
+      await api.put('/api/settings', { companyName: name, companyAddress: address, companyPhone: phone, companyWebsite: website });
       if (logo) {
         const form = new FormData();
         form.append('file', logo);
@@ -135,10 +63,14 @@ function CompanySection() {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Company">
       <h2 className="mb-1 text-base font-semibold">Company</h2>
-      <p className="mb-3 text-sm text-slate-500">Shown at the top of photo reports.</p>
+      <p className="mb-3 text-sm text-slate-500">The logo replaces the company name at the top of the app and on the Home Screen icon. All of these appear on photo reports and invoices.</p>
       <form onSubmit={save} className="flex flex-col gap-3">
         <Field label="Company name">{(id) => <input id={id} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label="Company address">{(id) => <input id={id} className={inputClass} value={address} onChange={(e) => setAddress(e.target.value)} />}</Field>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Company phone">{(id) => <input id={id} type="tel" className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
+          <Field label="Company website">{(id) => <input id={id} className={inputClass} value={website} onChange={(e) => setWebsite(e.target.value)} />}</Field>
+        </div>
         <Field label="Logo">
           {(id) => (
             <div className="flex items-center gap-3">
@@ -158,66 +90,15 @@ function CompanySection() {
 }
 
 export function SettingsPage() {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const users = useUsers();
-  const [name, setName] = useState('');
-  const [role, setRole] = useState<Role>('rep');
-
-  const changed = async () => {
-    await qc.invalidateQueries({ queryKey: ['users'] });
-    await qc.invalidateQueries({ queryKey: ['users-active'] });
-    await qc.invalidateQueries({ queryKey: ['assignable-users'] });
-    await qc.invalidateQueries({ queryKey: ['bootstrap'] });
-  };
-
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await api.post('/api/users', { name, role });
-      setName('');
-      await changed();
-      toast('User added');
-    } catch (err) {
-      toast(errorText(err), 'error');
-    }
-  };
-
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <h1 className="text-xl font-semibold">Settings</h1>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Users">
-        <h2 className="mb-1 text-base font-semibold">Users</h2>
-        <p className="mb-3 text-sm text-slate-500">Deactivated users leave the “Who's using this?” list but keep their history.</p>
-        {users.isLoading && <Spinner />}
-        <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
-          {users.data?.map((u) => (
-            <UserRow key={`${u.id}-${u.name}`} u={u} onChanged={changed} />
-          ))}
-        </ul>
-        <form onSubmit={add} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <Field label="New user name">{(id) => <input id={id} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-          </div>
-          <Field label="Role">
-            {(id) => (
-              <select id={id} className={inputClass} value={role} onChange={(e) => setRole(e.target.value as Role)}>
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Button type="submit" variant="primary" disabled={!name.trim()}>
-            Add user
-          </Button>
-        </form>
-      </section>
+      <UsersAdmin />
 
       <CompanySection />
+
+      <EmailTemplatesAdmin />
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Import">
         <h2 className="mb-1 text-base font-semibold">Import</h2>

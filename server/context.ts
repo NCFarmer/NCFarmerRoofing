@@ -1,12 +1,19 @@
 import type { DB } from './db';
 import type { FileStorage } from './storage';
+import type { MailConfig } from './lib/mail';
+import type { MicrosoftConfig } from './lib/microsoft';
 
 export interface AppConfig {
   dataDir: string;
-  sitePassword?: string;
   maxUploadMb: number;
   publicDir?: string;
   secureCookies: boolean;
+  /** Browser key for address suggestions and satellite maps. Unset = those features are hidden. */
+  googleMapsApiKey?: string;
+  /** The company mailbox for "Send from the CRM" (SMTP_* in .env). Unset = emails open in Outlook/Gmail instead. */
+  mail?: MailConfig;
+  /** The app registration for "Send from my Outlook" (MS_* in .env). Unset = the option is hidden. */
+  microsoft?: MicrosoftConfig;
 }
 
 export interface Ctx {

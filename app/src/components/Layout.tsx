@@ -2,13 +2,17 @@ import { NavLink } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useSession } from '../session';
 import { OfflineBadge } from './OfflineBadge';
+import { ReminderBell } from '../pages/RemindersPage';
 import { cx } from './ui';
 
-function navItems(role: string) {
+function navItems(role: string, hasMaps: boolean) {
   const items = [
     { to: '/', label: 'Board', icon: '▦', end: true },
     { to: '/contacts', label: 'Contacts', icon: '☰', end: false },
   ];
+  // Everyone sees the jobs map, once a Google Maps key is set.
+  if (hasMaps) items.push({ to: '/map', label: 'Map', icon: '⌖', end: false });
+  if (role !== 'crew') items.push({ to: '/revenue', label: 'Revenue', icon: '◔', end: false });
   if (role === 'owner') {
     items.push({ to: '/feed', label: 'Photos', icon: '▣', end: false });
     items.push({ to: '/settings', label: 'Settings', icon: '⚙', end: false });
@@ -17,15 +21,18 @@ function navItems(role: string) {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { user, companyName, openPicker } = useSession();
-  const items = navItems(user.role);
+  const { user, companyName, logoUrl, openAccount, mapsKey } = useSession();
+  const items = navItems(user.role, !!mapsKey);
   return (
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
-        <div className="flex items-center gap-2 px-4 py-4">
-          <img src="/icon.svg" alt="" className="h-8 w-8 rounded-lg" />
-          <span className="text-sm font-semibold leading-tight">{companyName}</span>
-        </div>
+        <NavLink to="/" className="flex items-center justify-center px-4 py-4" aria-label={`${companyName} home`}>
+          {logoUrl ? (
+            <img src={logoUrl} alt={companyName} data-testid="sidebar-logo" className="max-h-20 w-auto max-w-full" />
+          ) : (
+            <span className="text-sm font-semibold leading-tight">{companyName}</span>
+          )}
+        </NavLink>
         <nav aria-label="Main" className="flex flex-col gap-0.5 px-2">
           {items.map((i) => (
             <NavLink
@@ -45,14 +52,20 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur">
-          <img src="/icon.svg" alt="" className="h-7 w-7 rounded-lg md:hidden" />
-          <span className="truncate text-sm font-semibold md:hidden">{companyName}</span>
+          <NavLink to="/" className="min-w-0 md:hidden" aria-label={`${companyName} home`}>
+            {logoUrl ? (
+              <img src={logoUrl} alt={companyName} data-testid="header-logo" className="h-9 w-auto max-w-[8rem]" />
+            ) : (
+              <span className="truncate text-sm font-semibold">{companyName}</span>
+            )}
+          </NavLink>
           <div className="ml-auto flex items-center gap-2">
             <OfflineBadge />
+            <ReminderBell />
             <button
               type="button"
-              onClick={openPicker}
-              aria-label={`Current user: ${user.name}. Switch user`}
+              onClick={openAccount}
+              aria-label={`Account: ${user.name}`}
               data-testid="current-user"
               className="flex items-center gap-2 rounded-full border border-slate-300 py-1 pl-1 pr-3 text-sm font-medium hover:bg-slate-50"
             >
@@ -76,7 +89,7 @@ export function Layout({ children }: { children: ReactNode }) {
             key={i.to}
             to={i.to}
             end={i.end}
-            className={({ isActive }) => cx('flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium', isActive ? 'text-brand-800' : 'text-slate-500')}
+            className={({ isActive }) => cx('flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium', isActive ? 'text-brand-800' : 'text-slate-500')}
           >
             <span aria-hidden className="text-lg leading-none">
               {i.icon}

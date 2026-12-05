@@ -45,8 +45,8 @@ describe('photo uploads and stamps', () => {
     expect(res.json).toMatchObject({ takenAt: '2026-11-29T15:00:00.000Z', lat: 35.5, lng: -78.25, album: 'build', source: 'camera' });
   });
 
-  it('records who took it from the device queue', async () => {
-    const res = await upload('roof-plain.jpg', { takenByUserId: String(REP) });
+  it('records who took it as the signed-in person sending it (a device can\'t claim someone else)', async () => {
+    const res = await upload('roof-plain.jpg', { takenByUserId: String(OWNER) }, jobId, REP);
     expect(res.json.takenByName).toBe('Paxton Merriss');
   });
 

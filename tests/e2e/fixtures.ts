@@ -1,6 +1,8 @@
 import { test as base, expect, request as pwRequest, type APIRequestContext, type Page } from '@playwright/test';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 
 export const OWNER = 1; // Nicholas Falk
 export const OWNER2 = 2; // David McPherson
@@ -10,6 +12,39 @@ export const FIX = path.resolve('tests/fixtures');
 export const uid = () => Math.random().toString(36).slice(2, 8);
 export const rand7 = () => String(Math.floor(1_000_000 + Math.random() * 8_999_999));
 
+export const TEST_DATA_DIR = path.resolve(process.env.TEST_DATA_DIR || '.test-data');
+
+/**
+ * A signed-in session for a user, written straight into the test server's database (as if they
+ * had signed in), so each test doesn't have to go through the sign-in screen. The sign-in screen
+ * itself is tested in login.spec.ts.
+ */
+export function newSessionToken(userId: number, dataDir = TEST_DATA_DIR): string {
+  const db = new Database(path.join(dataDir, 'crm.db'));
+  db.pragma('busy_timeout = 10000');
+  const token = crypto.randomBytes(32).toString('base64url');
+  const now = new Date().toISOString();
+  db.prepare('update users set must_change_password = 0 where id = ?').run(userId);
+  db.prepare('insert into sessions (created_at, updated_at, user_id, token_hash, last_seen_at, user_agent) values (?, ?, ?, ?, ?, ?)').run(
+    now,
+    now,
+    userId,
+    crypto.createHash('sha256').update(token).digest('hex'),
+    now,
+    'e2e test',
+  );
+  db.close();
+  return token;
+}
+
+const apiTokens = new Map<string, string>();
+/** Cookie header for API calls as a user (one session per user per test worker). */
+export function authCookie(userId: number, dataDir = TEST_DATA_DIR) {
+  const key = `${dataDir}:${userId}`;
+  if (!apiTokens.has(key)) apiTokens.set(key, newSessionToken(userId, dataDir));
+  return `sid=${apiTokens.get(key)}`;
+}
+
 /** Thin client for setting up data through the real API. */
 export class Api {
   constructor(
@@ -17,7 +52,7 @@ export class Api {
     public userId: number,
   ) {}
   private headers() {
-    return { cookie: `uid=${this.userId}` };
+    return { cookie: authCookie(this.userId) };
   }
   async json<T = any>(method: 'get' | 'post' | 'put' | 'patch' | 'delete', url: string, data?: unknown): Promise<T> {
     const res = await this.ctx[method](url, { headers: this.headers(), data: data as any });
@@ -130,7 +165,8 @@ export const test = base.extend<Fixtures>({
   ],
   signIn: async ({ context, baseURL }, use) => {
     await use(async (userId: number) => {
-      await context.addCookies([{ name: 'uid', value: String(userId), url: baseURL! }]);
+      // A fresh session each time, so a test that signs out doesn't affect the next one.
+      await context.addCookies([{ name: 'sid', value: newSessionToken(userId), url: baseURL! }]);
     });
   },
 });

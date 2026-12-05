@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import type { Bootstrap } from './types';
 import { SessionCtx, useSession } from './session';
-import { UserPicker } from './components/UserPicker';
-import { SitePassword } from './components/SitePassword';
+import { AccountMenu, ChooseOwnPassword, LoginPage } from './components/Account';
 import { Layout } from './components/Layout';
-import { ErrorBox, Spinner } from './components/ui';
+import { ErrorBox, Spinner, useToast } from './components/ui';
 import { BoardPage } from './pages/BoardPage';
 import { ContactsPage } from './pages/ContactsPage';
 import { ContactFormPage } from './pages/ContactFormPage';
@@ -15,6 +14,10 @@ import { ContactPage } from './pages/ContactPage';
 import { JobPage } from './pages/JobPage';
 import { ReportBuilderPage } from './pages/ReportBuilderPage';
 import { FeedPage } from './pages/FeedPage';
+import { RevenuePage } from './pages/RevenuePage';
+import { MapPage } from './pages/MapPage';
+import { RemindersPage } from './pages/RemindersPage';
+import { InvoicePage } from './pages/InvoicePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ImportPage } from './pages/ImportPage';
 import { PublicGallery } from './pages/PublicGallery';
@@ -45,7 +48,23 @@ export function App() {
 function SignedInApp() {
   const qc = useQueryClient();
   const boot = useQuery({ queryKey: ['bootstrap'], queryFn: () => api.get<Bootstrap>('/api/bootstrap'), staleTime: 60_000 });
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+
+  // Back from Microsoft after "Connect Outlook": say how it went, then tidy the address.
+  const toast = useToast();
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const p = new URLSearchParams(location.search);
+    const outcome = p.get('outlook');
+    if (!outcome) return;
+    if (outcome === 'connected') toast(`Outlook connected (${p.get('email')}). Emails can now be sent from it.`);
+    else toast(p.get('message') || 'Outlook could not be connected.', 'error');
+    for (const k of ['outlook', 'email', 'message']) p.delete(k);
+    navigate({ pathname: location.pathname, search: p.toString() ? `?${p}` : '' }, { replace: true });
+    void qc.refetchQueries({ queryKey: ['bootstrap'] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
 
   useEffect(() => {
     const onAuth = () => void qc.refetchQueries({ queryKey: ['bootstrap'] });
@@ -55,14 +74,25 @@ function SignedInApp() {
 
   const user = boot.data?.user ?? null;
   const session = useMemo(
-    () => (user ? { user, companyName: boot.data?.companyName || DEFAULT_COMPANY_NAME, openPicker: () => setPickerOpen(true) } : null),
-    [user, boot.data?.companyName],
+    () =>
+      user
+        ? {
+            user,
+            companyName: boot.data?.companyName || DEFAULT_COMPANY_NAME,
+            logoUrl: boot.data?.logoUrl ?? null,
+            mapsKey: boot.data?.mapsKey ?? null,
+            mailFrom: boot.data?.mailFrom ?? null,
+            outlook: boot.data?.outlook ?? null,
+            openAccount: () => setAccountOpen(true),
+          }
+        : null,
+    [user, boot.data?.companyName, boot.data?.logoUrl, boot.data?.mapsKey, boot.data?.mailFrom, boot.data?.outlook],
   );
 
   if (boot.isLoading) return <Spinner />;
   if (boot.error && !boot.data) return <ErrorBox error={boot.error} />;
-  if (boot.data?.needSitePassword) return <SitePassword />;
-  if (!session) return <UserPicker current={null} />;
+  if (!session) return <LoginPage companyName={boot.data?.companyName || DEFAULT_COMPANY_NAME} logoUrl={boot.data?.logoUrl ?? null} />;
+  if (session.user.mustChangePassword) return <ChooseOwnPassword user={session.user} />;
 
   return (
     <SessionCtx.Provider value={session}>
@@ -75,6 +105,10 @@ function SignedInApp() {
           <Route path="/contacts/:id/edit" element={<ContactFormPage />} />
           <Route path="/jobs/:id" element={<JobPage />} />
           <Route path="/jobs/:id/report" element={<ReportBuilderPage />} />
+          <Route path="/jobs/:id/invoices/:invoiceId" element={<InvoicePage />} />
+          <Route path="/revenue" element={<RevenuePage />} />
+          <Route path="/map" element={<MapPage />} />
+          <Route path="/reminders" element={<RemindersPage />} />
           <Route
             path="/feed"
             element={
@@ -102,7 +136,7 @@ function SignedInApp() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Layout>
-      {pickerOpen && <UserPicker current={session.user} onClose={() => setPickerOpen(false)} />}
+      {accountOpen && <AccountMenu user={session.user} onClose={() => setAccountOpen(false)} />}
     </SessionCtx.Provider>
   );
 }

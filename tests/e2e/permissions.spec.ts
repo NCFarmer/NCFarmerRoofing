@@ -1,7 +1,3 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { test, expect, OWNER, REP, uid, openDetails, type Api } from './fixtures';
 
 /** One lead owned by Paxton (rep) and one owned by another rep, plus office and crew users. */
@@ -109,65 +105,4 @@ test('[PERM] Crew › all jobs read-only, no stage moves, can take and upload ph
   expect(await crew.status('put', `/api/jobs/${w.own.jobId}`, { claimNumber: 'x' })).toBe(403);
   expect(await crew.status('post', '/api/contacts', { firstName: 'x' })).toBe(403);
   expect(await crew.status('get', '/api/feed')).toBe(403);
-});
-
-test.describe('site password', () => {
-  let server: ChildProcess;
-  let port: number;
-  let dataDir: string;
-
-  test.beforeAll(async ({}, info) => {
-    port = 4300 + info.workerIndex * 7 + Math.floor(Math.random() * 6);
-    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'crm-site-'));
-    server = spawn(process.execPath, ['dist/server.mjs'], {
-      env: { ...process.env, DATA_DIR: dataDir, PORT: String(port), LOG: '0', SITE_PASSWORD: 'hail-season' },
-      stdio: 'ignore',
-    });
-    for (let i = 0; i < 100; i++) {
-      try {
-        if ((await fetch(`http://localhost:${port}/api/health`)).ok) return;
-      } catch {
-        /* starting */
-      }
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    throw new Error('site-password server did not start');
-  });
-  test.afterAll(() => {
-    server?.kill();
-    fs.rmSync(dataDir, { recursive: true, force: true });
-  });
-
-  // The wrong-password attempt answers 401, which the browser logs.
-  test.use({ allowConsole: /401 \(Unauthorized\)/ });
-
-  test('[A01] Site password › Continue asks once per device; share links skip it', async ({ page, browser }) => {
-    const base = `http://localhost:${port}`;
-    await page.goto(base);
-    await expect(page.getByRole('heading', { name: 'NC Farmer Roofing CRM' })).toBeVisible();
-    // The API refuses customer data until the password is entered.
-    expect((await page.request.get(`${base}/api/contacts`, { headers: { cookie: 'uid=1' } })).status()).toBe(401);
-    await page.getByLabel('Password').fill('wrong');
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByRole('alert')).toHaveText('That password is not right.');
-    await page.getByLabel('Password').fill('hail-season');
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByRole('heading', { name: "Who's using this?" })).toBeVisible();
-    await page.getByRole('button', { name: /Nicholas Falk/ }).click();
-    await expect(page.getByTestId('current-user')).toBeVisible();
-    // Remembered on this device.
-    await page.reload();
-    await expect(page.getByTestId('current-user')).toBeVisible();
-
-    // Share links work in a fresh browser without the password.
-    const contact = await (await page.request.post(`${base}/api/contacts`, {
-      data: { firstName: 'Share', lastName: 'Skip', phone: '9195550000', leadSource: 'referral', assignedRepId: 1, street: '1 A St', city: 'Raleigh', state: 'NC', zip: '27601', force: true },
-    })).json();
-    const link = await (await page.request.post(`${base}/api/jobs/${contact.jobId}/share-links`, { data: {} })).json();
-    const guest = await browser.newContext({ serviceWorkers: 'block' });
-    const g = await guest.newPage();
-    await g.goto(`${base}${link.path}`);
-    await expect(g.getByRole('heading', { name: '1 A St, Raleigh, NC 27601' })).toBeVisible();
-    await guest.close();
-  });
 });

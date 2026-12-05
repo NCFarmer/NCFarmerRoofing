@@ -8,10 +8,11 @@ import { useAssignable, useStormTags } from '../hooks';
 import { useSession } from '../session';
 import { fullAddress } from '../format';
 import { Badge, Button, ErrorBox, Segmented, Spinner, cx, inputClass, inputNarrow } from '../components/ui';
+import { useUpdateParams } from '../useUpdateParams';
 
 export function ContactsPage() {
   const { user } = useSession();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
   const scope = user.role === 'rep' ? (params.get('scope') === 'all' ? 'all' : 'mine') : 'all';
   const filters = {
@@ -27,17 +28,8 @@ export function ContactsPage() {
   const reps = useAssignable();
   const stormTags = useStormTags();
 
-  const setParam = (k: string, v: string) => {
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (v) next.set(k, v);
-        else next.delete(k);
-        return next;
-      },
-      { replace: true },
-    );
-  };
+  const updateParams = useUpdateParams();
+  const setParam = (k: string, v: string) => updateParams({ [k]: v });
 
   // Filter as you type (short debounce so each keystroke doesn't hit the server).
   useEffect(() => {
@@ -114,16 +106,7 @@ export function ContactsPage() {
           <Button
             small
             variant="ghost"
-            onClick={() =>
-              setParams(
-                (prev) => {
-                  const next = new URLSearchParams(prev);
-                  ['rep', 'source', 'storm', 'stage', 'archived'].forEach((k) => next.delete(k));
-                  return next;
-                },
-                { replace: true },
-              )
-            }
+            onClick={() => updateParams({ rep: null, source: null, storm: null, stage: null, archived: null })}
           >
             Clear
           </Button>

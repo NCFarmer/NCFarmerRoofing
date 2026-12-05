@@ -48,6 +48,7 @@ export function useMoveStage() {
       void qc.invalidateQueries({ queryKey: ['job', jobId] });
       void qc.invalidateQueries({ queryKey: ['contacts'] });
       void qc.invalidateQueries({ queryKey: ['contact'] });
+      void qc.invalidateQueries({ queryKey: ['revenue'] });
     },
   });
 }

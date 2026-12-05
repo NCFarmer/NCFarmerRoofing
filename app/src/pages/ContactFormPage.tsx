@@ -7,6 +7,7 @@ import { LEAD_SOURCES, LEAD_SOURCE_LABELS } from '../../../shared/constants';
 import { useAssignable } from '../hooks';
 import { useSession } from '../session';
 import { Button, ErrorBox, Field, Spinner, inputClass } from '../components/ui';
+import { SatelliteView, StreetInput } from '../components/MapsWidgets';
 
 interface FormState {
   firstName: string;
@@ -62,6 +63,8 @@ export function ContactFormPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [duplicates, setDuplicates] = useState<DuplicateMatch[] | null>(null);
   const [busy, setBusy] = useState(false);
+  // Coordinates of the picked address suggestion; cleared when the address is changed by hand.
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
 
   useEffect(() => {
     if (existing.data) {
@@ -81,6 +84,7 @@ export function ContactFormPage() {
   }, [existing.data]);
 
   const set = (k: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    if (k === 'street' || k === 'city' || k === 'state' || k === 'zip') setCoords(null);
     setForm((f) => ({ ...f, [k]: e.target.value }));
     setErrors((er) => {
       const { [k]: _gone, ...rest } = er;
@@ -102,7 +106,7 @@ export function ContactFormPage() {
     setBusy(true);
     setMessage(null);
     try {
-      const body = { ...form, assignedRepId: Number(form.assignedRepId), force };
+      const body = { ...form, assignedRepId: Number(form.assignedRepId), force, lat: coords?.lat ?? null, lng: coords?.lng ?? null };
       if (editing) {
         await api.put(`/api/contacts/${id}`, body);
         await qc.invalidateQueries({ queryKey: ['contact', Number(id)] });
@@ -197,10 +201,35 @@ export function ContactFormPage() {
         {!editing && (
           <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-6">
             <legend className="mb-2 text-sm font-semibold text-slate-800">Property address</legend>
-            <div className="sm:col-span-6">{input('street', 'text', { autoComplete: 'street-address' })}</div>
+            <div className="sm:col-span-6">
+              <Field label="Street *" error={errors.street}>
+                {(fid) => (
+                  <StreetInput
+                    id={fid}
+                    value={form.street}
+                    invalid={!!errors.street}
+                    onChange={(v) => {
+                      setCoords(null);
+                      setForm((f) => ({ ...f, street: v }));
+                      setErrors(({ street: _s, ...rest }) => rest);
+                    }}
+                    onPick={(a) => {
+                      setForm((f) => ({ ...f, street: a.street, city: a.city || f.city, state: a.state || f.state, zip: a.zip || f.zip }));
+                      setCoords(a.lat !== null && a.lng !== null ? { lat: a.lat, lng: a.lng } : null);
+                      setErrors(({ street: _s, city: _c, state: _st, zip: _z, ...rest }) => rest);
+                    }}
+                  />
+                )}
+              </Field>
+            </div>
             <div className="sm:col-span-3">{input('city', 'text', { autoComplete: 'address-level2' })}</div>
             <div className="sm:col-span-1">{input('state', 'text', { autoComplete: 'address-level1' })}</div>
             <div className="sm:col-span-2">{input('zip', 'text', { autoComplete: 'postal-code', inputMode: 'numeric' })}</div>
+            {form.street.trim() && form.city.trim() && form.state.trim() && /^\d{5}/.test(form.zip.trim()) && (
+              <div className="sm:col-span-6">
+                <SatelliteView address={`${form.street}, ${form.city}, ${form.state} ${form.zip}`} lat={coords?.lat ?? null} lng={coords?.lng ?? null} />
+              </div>
+            )}
           </fieldset>
         )}
 

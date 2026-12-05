@@ -21,9 +21,10 @@ import type { BoardJob } from '../types';
 import { LEAD_SOURCES, LEAD_SOURCE_LABELS, STAGES, STAGE_LABELS, type Stage } from '../../../shared/constants';
 import { useAssignable, useMoveStage, useStormTags } from '../hooks';
 import { useSession } from '../session';
-import { daysLabel } from '../format';
+import { daysLabel, fmtMoney } from '../format';
 import { StageSelect } from '../components/StageSelect';
 import { Badge, Button, ErrorBox, Segmented, Spinner, cx, inputNarrow } from '../components/ui';
+import { useUpdateParams } from '../useUpdateParams';
 
 const collision: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
@@ -33,7 +34,12 @@ const collision: CollisionDetection = (args) => {
 function CardBody({ job, onStage, dragging }: { job: BoardJob; onStage?: (s: Stage) => void; dragging?: boolean }) {
   return (
     <div className={cx('rounded-xl border border-slate-200 bg-white p-3 shadow-sm', dragging && 'rotate-1 shadow-lg ring-2 ring-brand-500')}>
-      <div className="font-semibold text-slate-900">{job.homeownerName}</div>
+      <div className="flex items-baseline gap-2">
+        <span className="font-semibold text-slate-900">{job.homeownerName}</span>
+        {/* Only needed when the homeowner has more than one job, to tell the cards apart. */}
+        {job.contactJobCount > 1 && <span className="text-xs font-medium text-slate-500">Job #{job.id}</span>}
+        {job.totalValueCents !== null && <span className="ml-auto text-sm font-semibold text-slate-700">{fmtMoney(job.totalValueCents)}</span>}
+      </div>
       <div className="mt-0.5 text-sm text-slate-600">{job.address}</div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
         <span>{job.repName}</span>
@@ -107,7 +113,7 @@ function Column({ stage, jobs, onStage, onOpen }: { stage: Stage; jobs: BoardJob
 export function BoardPage() {
   const { user } = useSession();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const view = params.get('view') === 'list' ? 'list' : 'board';
   const filters = { rep: params.get('rep') ?? '', storm: params.get('storm') ?? '', source: params.get('source') ?? '' };
   const jobs = useQuery({ queryKey: ['jobs', filters], queryFn: () => api.get<BoardJob[]>(`/api/jobs${qs(filters)}`) });
@@ -128,12 +134,8 @@ export function BoardPage() {
     return m;
   }, [jobs.data]);
 
-  const setParam = (k: string, v: string) => {
-    const next = new URLSearchParams(params);
-    if (v) next.set(k, v);
-    else next.delete(k);
-    setParams(next, { replace: true });
-  };
+  const updateParams = useUpdateParams();
+  const setParam = (k: string, v: string) => updateParams({ [k]: v });
   const anyFilter = !!(filters.rep || filters.storm || filters.source);
 
   const onStage = (j: BoardJob, s: Stage) => move.mutate({ jobId: j.id, stage: s });
@@ -199,11 +201,7 @@ export function BoardPage() {
           <Button
             small
             variant="ghost"
-            onClick={() => {
-              const next = new URLSearchParams(params);
-              ['rep', 'storm', 'source'].forEach((k) => next.delete(k));
-              setParams(next, { replace: true });
-            }}
+            onClick={() => updateParams({ rep: null, storm: null, source: null })}
           >
             Clear
           </Button>

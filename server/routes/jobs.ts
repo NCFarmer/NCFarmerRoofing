@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { asc, desc, eq } from 'drizzle-orm';
 import type { Ctx } from '../context';
-import { contacts, jobs, properties, stageChanges, users, type Job } from '../db/schema';
+import { contacts, documents, jobs, photos, properties, stageChanges, users, type Job } from '../db/schema';
 import { currentUser } from '../auth';
 import { badRequest, forbidden, toId } from '../lib/http';
+import { deletePhoto } from '../lib/photos';
 import { can } from '../lib/permissions';
 import { formatAddress, loadJob } from '../lib/access';
-import { moveStage } from '../lib/jobs';
+import { moveStage, today } from '../lib/jobs';
 import { userNames } from '../lib/contacts';
 import { isStage } from './contacts';
 
@@ -14,7 +15,7 @@ const DATE_FIELDS = ['inspectionDate', 'dateOfLoss', 'adjusterMeetingDate', 'bui
 const TEXT_FIELDS = ['insuranceCompany', 'claimNumber', 'adjusterName', 'adjusterPhone'] as const;
 const BOOL_FIELDS = ['acvReceived', 'depreciationReceived', 'paidInFull'] as const;
 
-export function jobRoutes(app: FastifyInstance, { db }: Ctx) {
+export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
   // Board data: every job on a non-archived contact.
   app.get('/api/jobs', async (req) => {
     const me = currentUser(req);
@@ -49,6 +50,10 @@ export function jobRoutes(app: FastifyInstance, { db }: Ctx) {
         leadSource: contact.leadSource,
         canMove: can.editJob(me, contact),
         canUploadPhoto: can.uploadPhoto(me, contact),
+        jobType: job.jobType,
+        totalValueCents: job.totalValueCents,
+        // How many jobs this homeowner has, so cards can say which one this is.
+        contactJobCount: rows.filter((r) => r.contact.id === contact.id).length,
       }));
   });
 
@@ -65,6 +70,7 @@ export function jobRoutes(app: FastifyInstance, { db }: Ctx) {
         firstName: contact.firstName,
         lastName: contact.lastName,
         phone: contact.phone,
+        email: contact.email,
         assignedRepId: contact.assignedRepId,
         assignedRepName: names.get(contact.assignedRepId) ?? '',
         archived: contact.archived,
@@ -76,7 +82,16 @@ export function jobRoutes(app: FastifyInstance, { db }: Ctx) {
         editPhoto: can.editPhoto(me, contact),
         manageDocuments: can.manageDocuments(me, contact),
         share: can.share(me, contact),
+        delete: can.editJob(me, contact),
+        invoices: can.editJob(me, contact),
       },
+      // Other jobs for the same homeowner (a job can only be deleted when there is another).
+      contactJobCount: db
+        .select({ id: jobs.id })
+        .from(jobs)
+        .innerJoin(properties, eq(jobs.propertyId, properties.id))
+        .where(eq(properties.contactId, contact.id))
+        .all().length,
     };
   });
 
@@ -105,6 +120,31 @@ export function jobRoutes(app: FastifyInstance, { db }: Ctx) {
       else if (v === 'approved' || v === 'denied') patch.claimDecision = v;
       else throw badRequest('Invalid claim decision');
     }
+    if ('jobType' in b) {
+      if (b.jobType !== 'insurance' && b.jobType !== 'retail') throw badRequest('Job type must be insurance or retail');
+      patch.jobType = b.jobType;
+    }
+    if ('totalValue' in b) {
+      // Dollars from the form ("12,500.50" or 12500.5); stored as whole cents.
+      const raw = b.totalValue;
+      if (raw === null || raw === '') patch.totalValueCents = null;
+      else {
+        const n = Number(String(raw).replace(/[$,\s]/g, ''));
+        if (!Number.isFinite(n) || n < 0 || n > 100_000_000) throw badRequest('Enter the total job value in dollars, like 14500 or 14,500.00');
+        patch.totalValueCents = Math.round(n * 100);
+      }
+    }
+    if ('paidAt' in b) {
+      const v = b.paidAt;
+      if (v === null || v === '') patch.paidAt = null;
+      else if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))) patch.paidAt = v;
+      else throw badRequest('Invalid paid date');
+    }
+    // Paid date follows the Paid in full box: set to today when ticked without a date, cleared when unticked.
+    const paid = patch.paidInFull ?? job.paidInFull;
+    const paidAt = 'paidAt' in patch ? patch.paidAt : job.paidAt;
+    if (!paid) patch.paidAt = null;
+    else if (!paidAt) patch.paidAt = today();
     if ('crewUserIds' in b) {
       const ids = Array.isArray(b.crewUserIds) ? b.crewUserIds.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
       patch.crewUserIds = JSON.stringify([...new Set(ids)]);
@@ -133,6 +173,26 @@ export function jobRoutes(app: FastifyInstance, { db }: Ctx) {
     if (action === 'appeal') return serializeJob(moveStage(db, job, 'denied', me.id, { deniedAction: 'appeal' }));
     if (action === 'lost') return serializeJob(moveStage(db, job, 'closed_lost', me.id, { deniedAction: 'lost' }));
     throw badRequest('Unknown action');
+  });
+
+  // Removes a job created by mistake, with its photos, files and history. A homeowner's last job can't be
+  // deleted (archive the contact instead), so a contact never ends up with nothing on the board.
+  app.delete('/api/jobs/:id', async (req) => {
+    const me = currentUser(req);
+    const { job, contact } = loadJob(db, toId((req.params as { id: string }).id));
+    if (!can.editJob(me, contact)) throw forbidden();
+    const siblings = db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .innerJoin(properties, eq(jobs.propertyId, properties.id))
+      .where(eq(properties.contactId, contact.id))
+      .all();
+    if (siblings.length <= 1) throw badRequest("This is the homeowner's only job. Archive the contact instead.");
+    for (const p of db.select().from(photos).where(eq(photos.jobId, job.id)).all()) await deletePhoto(db, storage, p);
+    const docs = db.select().from(documents).where(eq(documents.jobId, job.id)).all();
+    db.delete(jobs).where(eq(jobs.id, job.id)).run();
+    for (const d of docs) await storage.delete(d.fileKey);
+    return { ok: true, contactId: contact.id };
   });
 
   app.post('/api/jobs/:id/reopen', async (req) => {
