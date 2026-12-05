@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
+// The test servers run in the company's time zone (as the real server does), on any computer.
+process.env.TZ = 'America/New_York';
+
 const PORT = Number(process.env.TEST_PORT || 4173);
 // CI installs the matching Chromium (npx playwright install chromium). CHROMIUM_PATH can point at another build.
 const executablePath = process.env.CHROMIUM_PATH || undefined;
