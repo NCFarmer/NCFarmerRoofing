@@ -22,6 +22,7 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
 
 export const MAIN_STAGES = [
   'new_lead',
+  'follow_up_soon',
   'inspection_scheduled',
   'inspection_complete',
   'agreement_signed',
@@ -42,6 +43,7 @@ export const STAGES = [...MAIN_STAGES, ...SIDE_STAGES] as const;
 export type Stage = (typeof STAGES)[number];
 export const STAGE_LABELS: Record<Stage, string> = {
   new_lead: 'New lead',
+  follow_up_soon: 'Follow up soon',
   inspection_scheduled: 'Inspection scheduled',
   inspection_complete: 'Inspection complete',
   agreement_signed: 'Agreement signed',

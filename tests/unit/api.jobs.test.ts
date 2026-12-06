@@ -22,11 +22,11 @@ describe('stage moves', () => {
       expect(res.json.stage).toBe(s);
     }
     const job = await t.as(OWNER).get(`/api/jobs/${jobId}`);
-    // One row at creation plus one per move (new_lead is last, so 17 moves + the final move back).
+    // One row at creation plus one per move (new_lead is last, so one move per other stage + the final move back).
     const moves = job.json.history.filter((h: { fromStage: string | null }) => h.fromStage !== null);
     expect(moves).toHaveLength(STAGES.length);
     expect(moves.every((h: { userName: string }) => h.userName === 'David McPherson')).toBe(true);
-    expect(job.json.history[0]).toMatchObject({ fromStage: 'inspection_scheduled', toStage: 'new_lead' });
+    expect(job.json.history[0]).toMatchObject({ fromStage: 'follow_up_soon', toStage: 'new_lead' });
   });
 
   it('ignores a move to the current stage', async () => {

@@ -2,7 +2,7 @@
 
 One web app to track every insurance roofing lead from first contact to paid in full, with job photos and documents kept on each job. Works on phones in the field (installable from the home screen, photos upload when the signal comes back) and in desktop browsers in the office.
 
-- **Board**: 15 pipeline stages plus Closed: no damage, Denied and Closed: lost. Drag cards or use the stage dropdown; every move is logged.
+- **Board**: 16 pipeline stages plus Closed: no damage, Denied and Closed: lost. Drag cards or use the stage dropdown; every move is logged.
 - **Contacts**: homeowners with one or more properties, each with one or more jobs. Search, filters, duplicate warning, tap-to-call/text, directions, address suggestions and a satellite view of the house (with a Google Maps key).
 - **Photos**: take or upload, stamped with date, GPS, who took it and job. Albums, tags, mass select, copy to another job, share, zip download, mark up, before/after, company-wide feed.
 - **Files**: agreements, scopes, supplements, permits and more, previewed in the app.
