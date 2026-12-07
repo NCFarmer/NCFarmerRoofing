@@ -42,3 +42,36 @@ test('[LAYOUT] No horizontal scrolling on any main screen', async ({ page, signI
     await expectNoHorizontalScroll(page);
   }
 });
+
+test('[A30] Navigation › Back button on every page that is not a main tab: contact, job, invoice, edit', async ({ page, signIn, api }) => {
+  const c = await api.contact();
+  const inv = await api.json('post', `/api/jobs/${c.jobId}/invoices`);
+  await signIn(OWNER);
+  await page.goto('/contacts');
+  const back = page.getByTestId('back-button');
+  await expect(back).toHaveCount(0); // main tabs have none
+  // Contacts list → contact → its job → an invoice, then Back all the way out.
+  await page.getByLabel('Search contacts').fill(c.name);
+  await page.getByTestId('contact-row').filter({ hasText: c.name }).getByRole('link').first().click();
+  await expect(page).toHaveURL(new RegExp(`/contacts/${c.id}$`));
+  await page.getByTestId('job-row').click();
+  await expect(page).toHaveURL(new RegExp(`/jobs/${c.jobId}`));
+  await page.getByRole('tab', { name: 'Invoices' }).click();
+  await page.getByTestId('invoice-row').click();
+  await expect(page).toHaveURL(new RegExp(`/invoices/${inv.id}$`));
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/jobs/${c.jobId}`));
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/contacts/${c.id}$`));
+  await back.click();
+  await expect(page).toHaveURL(/\/contacts$/);
+  await expect(back).toHaveCount(0);
+  // Opened straight onto a page (nothing to go back to): Back goes up a level instead.
+  const fresh = await page.context().newPage();
+  await fresh.goto(`/contacts/${c.id}/edit`);
+  await fresh.getByTestId('back-button').click();
+  await expect(fresh).toHaveURL(new RegExp(`/contacts/${c.id}$`));
+  await fresh.getByTestId('back-button').click();
+  await expect(fresh).toHaveURL(/\/contacts$/);
+  await fresh.close();
+});

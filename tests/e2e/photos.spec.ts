@@ -301,7 +301,7 @@ test.describe('filters, selection and viewer', () => {
     await expect(page).toHaveURL(new RegExp(`/jobs/${c.jobId}/report$`));
     await expect(page.getByRole('heading', { name: 'Photo report' })).toBeVisible();
     await expect(page.getByTestId('report-photo')).toHaveCount(1);
-    await page.getByRole('link', { name: '← Back to job' }).click();
+    await page.getByTestId('back-button').click();
     await expect(page).toHaveURL(new RegExp(`/jobs/${c.jobId}`));
   });
 

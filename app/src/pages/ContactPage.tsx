@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
 import type { ContactDetail } from '../types';
 import { DOC_TYPE_LABELS, JOB_TYPE_LABELS, LEAD_SOURCE_LABELS, STAGE_LABELS } from '../../../shared/constants';
-import { directionsUrl, fmtDate, fmtMoney, fullAddress, smsHref, telHref } from '../format';
+import { directionsUrl, fmtDate, fmtMoney, fullAddress, smsHref, telHref, fmtPhone } from '../format';
 import { Badge, Button, ConfirmDialog, ErrorBox, Field, Spinner, inputClass, useToast } from '../components/ui';
 import { DocPreview } from '../components/DocPreview';
 import { SatelliteView, StreetInput } from '../components/MapsWidgets';
@@ -163,7 +163,7 @@ export function ContactPage() {
         <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-slate-500">Phone</dt>
-            <dd className="font-medium">{c.phone}</dd>
+            <dd className="font-medium">{fmtPhone(c.phone) || "—"}</dd>
             <dd className="mt-1.5 flex gap-2">
               <a href={telHref(c.phone)} className="inline-flex items-center rounded-lg bg-brand-800 px-3 py-1.5 text-sm font-medium text-white">
                 Call

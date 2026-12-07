@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
 import type { DocumentItem, JobDetail } from '../types';
@@ -67,10 +67,7 @@ export function ReportBuilderPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <div>
-        <Link to={`/jobs/${jobId}?tab=photos`} className="text-sm text-brand-800 underline">
-          ← Back to job
-        </Link>
-        <h1 className="mt-1 text-xl font-semibold">Photo report</h1>
+        <h1 className="text-xl font-semibold">Photo report</h1>
       </div>
       <section className="rounded-2xl border border-slate-200 bg-white p-4 text-sm" aria-label="Report header">
         <div className="flex items-center gap-3">

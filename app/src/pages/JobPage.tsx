@@ -5,7 +5,7 @@ import { api, errorText } from '../api';
 import type { JobDetail } from '../types';
 import { JOB_TYPES, JOB_TYPE_LABELS, STAGE_LABELS, type Stage } from '../../../shared/constants';
 import { useMoveStage, useUsers } from '../hooks';
-import { directionsUrl, fmtDate, fmtDateTime, fmtMoney, daysLabel, localDay, telHref } from '../format';
+import { directionsUrl, fmtDate, fmtDateTime, fmtMoney, daysLabel, localDay, telHref, fmtPhone } from '../format';
 import { StageSelect } from '../components/StageSelect';
 import { Badge, Button, ConfirmDialog, ErrorBox, Field, Spinner, cx, inputClass, useToast } from '../components/ui';
 import { PhotosTab } from '../components/PhotosTab';
@@ -402,7 +402,7 @@ export function JobPage() {
           <p className="text-sm text-slate-600">{job.property.address}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <a href={telHref(job.contact.phone)} className="font-medium text-brand-800 underline">
-              {job.contact.phone}
+              {fmtPhone(job.contact.phone)}
             </a>
             <a href={directionsUrl(job.property.address)} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-800 underline">
               Directions

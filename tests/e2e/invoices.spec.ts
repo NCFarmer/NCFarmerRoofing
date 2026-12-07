@@ -63,7 +63,7 @@ test('[R60] Job page › Invoices: + New invoice, items from the list, costs, li
   expect(list[0].items[1].description).toBe('Seamless 6" gutters, 4 downspouts.');
 
   // Back on the job, the invoice is listed.
-  await page.getByRole('link', { name: '← Back to job' }).click();
+  await page.getByTestId('back-button').click();
   const row = page.getByTestId('invoice-row');
   await expect(row).toContainText(`Invoice #${number}`);
   await expect(row).toContainText('$17,050.50');
@@ -87,12 +87,13 @@ async function r61(page: Page, signIn: (id: number) => Promise<void>, api: impor
   await expect(page.getByRole('alert')).toHaveText('Enter a cost for "Siding replacement".');
   await item(page, 0).getByLabel('Cost ($)').fill('8200');
 
-  // Preview opens the PDF in a new tab (headless Chrome downloads PDFs instead of showing them, so the request is checked).
-  const asked = page.context().waitForEvent('request', (r) => /\/api\/invoices\/\d+\/pdf$/.test(r.url()));
-  const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Preview PDF' }).click()]);
-  const req = await asked;
-  expect((await req.response())!.headers()['content-type']).toBe('application/pdf');
-  await popup.close();
+  // Preview shows the PDF inside the app (no new tab to get stuck on), and Close comes back to the invoice.
+  await page.getByRole('button', { name: 'Preview PDF' }).click();
+  const preview = page.getByRole('dialog', { name: `Invoice #${number}` });
+  await expect(preview.getByTestId('pdf-pages')).toHaveAttribute('data-pages', '1');
+  await preview.getByRole('button', { name: 'Close' }).last().click();
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: `Invoice #${number}` })).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download PDF' }).click()]);
   expect(download.suggestedFilename()).toBe(`Invoice ${number} - ${c.street}.pdf`);
   const text = await pdfText(fs.readFileSync((await download.path())!));

@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useSession } from '../session';
 import { OfflineBadge } from './OfflineBadge';
@@ -20,9 +20,29 @@ function navItems(role: string, hasMaps: boolean) {
   return items;
 }
 
+/** Where Back goes when there is no earlier page in this visit (the app was opened straight onto this one). */
+function parentOf(path: string): string {
+  const job = path.match(/^\/jobs\/(\d+)\/.+/);
+  if (job) return `/jobs/${job[1]}`;
+  const contactEdit = path.match(/^\/contacts\/(\d+)\/edit$/);
+  if (contactEdit) return `/contacts/${contactEdit[1]}`;
+  if (path.startsWith('/contacts/')) return '/contacts';
+  if (path.startsWith('/settings/')) return '/settings';
+  return '/';
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { user, companyName, logoUrl, openAccount, mapsKey } = useSession();
   const items = navItems(user.role, !!mapsKey);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Every page that isn't one of the main tabs gets a Back button: an installed phone app has no browser one.
+  const showBack = !items.some((i) => i.to === location.pathname);
+  const goBack = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) navigate(-1);
+    else navigate(parentOf(location.pathname), { replace: true });
+  };
   return (
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
@@ -52,6 +72,19 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur">
+          {showBack && (
+            <button
+              type="button"
+              onClick={goBack}
+              data-testid="back-button"
+              className="-ml-1.5 flex shrink-0 items-center gap-1 rounded-lg py-1.5 pl-1.5 pr-2.5 text-sm font-medium text-brand-800 hover:bg-slate-100"
+            >
+              <span aria-hidden className="text-xl leading-none">
+                ‹
+              </span>
+              Back
+            </button>
+          )}
           <NavLink to="/" className="min-w-0 md:hidden" aria-label={`${companyName} home`}>
             {logoUrl ? (
               <img src={logoUrl} alt={companyName} data-testid="header-logo" className="h-9 w-auto max-w-[8rem]" />

@@ -90,12 +90,14 @@ function Column({ stage, jobs, onStage, onOpen }: { stage: Stage; jobs: BoardJob
       aria-label={`${STAGE_LABELS[stage]} column`}
       data-testid={`column-${stage}`}
       className={cx(
-        'flex w-[85vw] max-w-[22rem] shrink-0 snap-start flex-col rounded-2xl p-2 sm:w-72',
+        // An empty stage takes a narrow strip, so a phone isn't a screen of nothing between the stages that have jobs.
+        'flex shrink-0 snap-start flex-col rounded-2xl p-2',
+        jobs.length ? 'w-[85vw] max-w-[22rem] sm:w-72' : 'w-36',
         side ? 'bg-slate-200/70' : 'bg-slate-100',
         isOver && 'ring-2 ring-brand-500',
       )}
     >
-      <h2 className="flex items-center justify-between px-1.5 pb-2 pt-1 text-sm font-semibold text-slate-700">
+      <h2 className="flex items-start justify-between gap-1 px-1.5 pb-2 pt-1 text-sm font-semibold text-slate-700">
         <span>{STAGE_LABELS[stage]}</span>
         <span data-testid="column-count" className="rounded-full bg-white px-2 py-0.5 text-xs text-slate-600">
           {jobs.length}

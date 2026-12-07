@@ -55,6 +55,29 @@ function PdfPages({ url }: { url: string }) {
   );
 }
 
+/** Any PDF the app serves, shown inside the app with Close and Download (so a phone never gets stuck on a bare PDF). */
+export function PdfPreview({ url, title, downloadUrl, onClose }: { url: string; title: string; downloadUrl: string; onClose: () => void }) {
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-slate-50">
+            Close
+          </button>
+          <a href={downloadUrl} download className="inline-flex items-center rounded-lg bg-brand-800 px-3.5 py-2 text-sm font-medium text-white">
+            Download
+          </a>
+        </>
+      }
+    >
+      <PdfPages url={url} />
+    </Modal>
+  );
+}
+
 export function DocPreview({ doc, onClose }: { doc: { id: number; fileName: string; mimeType: string }; onClose: () => void }) {
   const url = `/api/documents/${doc.id}/file`;
   return (

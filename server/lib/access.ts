@@ -35,5 +35,6 @@ export function loadDocument(db: DB, docId: number) {
 }
 
 export function formatAddress(p: Pick<Property, 'street' | 'city' | 'state' | 'zip'>) {
-  return `${p.street}, ${p.city}, ${p.state} ${p.zip}`;
+  // Leaves out whatever is missing (some imported contacts have no city or ZIP).
+  return [p.street, p.city, [p.state, p.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 }

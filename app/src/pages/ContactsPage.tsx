@@ -6,7 +6,7 @@ import type { ContactListItem } from '../types';
 import { LEAD_SOURCES, LEAD_SOURCE_LABELS, STAGES, STAGE_LABELS } from '../../../shared/constants';
 import { useAssignable, useStormTags } from '../hooks';
 import { useSession } from '../session';
-import { fullAddress } from '../format';
+import { fullAddress, fmtPhone } from '../format';
 import { Badge, Button, ErrorBox, Segmented, Spinner, cx, inputClass, inputNarrow } from '../components/ui';
 import { useUpdateParams } from '../useUpdateParams';
 
@@ -128,7 +128,7 @@ export function ContactsPage() {
                     <div className="font-semibold">
                       {c.firstName} {c.lastName}
                     </div>
-                    <div className="text-sm text-slate-600">{c.phone}</div>
+                    <div className="text-sm text-slate-600">{fmtPhone(c.phone)}</div>
                     {c.properties[0] && <div className="truncate text-sm text-slate-500">{fullAddress(c.properties[0])}</div>}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">

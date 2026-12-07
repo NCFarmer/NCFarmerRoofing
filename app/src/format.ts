@@ -40,6 +40,15 @@ export function directionsUrl(address: string) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
 }
 
+/** (919) 555-0101 for a plain 10-digit US number; anything else is shown as typed. */
+export function fmtPhone(phone: string | null | undefined) {
+  const raw = (phone ?? '').trim();
+  const d = raw.replace(/\D/g, '');
+  const ten = d.length === 11 && d.startsWith('1') ? d.slice(1) : d;
+  if (ten.length !== 10 || /[a-z/,;]/i.test(raw)) return raw;
+  return `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}`;
+}
+
 export function telHref(phone: string) {
   return `tel:${phone.replace(/[^\d+]/g, '')}`;
 }
@@ -55,7 +64,7 @@ export function fmtSize(bytes: number) {
 }
 
 export function fullAddress(p: { street: string; city: string; state: string; zip: string }) {
-  return `${p.street}, ${p.city}, ${p.state} ${p.zip}`;
+  return [p.street, p.city, [p.state, p.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 }
 
 /** $14,500 (cents shown only when there are some). */

@@ -9,6 +9,7 @@ import { EMAIL_OPTIONS, VIA_LABELS, composeUrl, connectOutlookHref, isPhoneDevic
 import { Badge, Button, ConfirmDialog, ErrorBox, Field, Modal, Spinner, cx, inputClass, useToast } from '../components/ui';
 import { useSession } from '../session';
 import { useEmailTemplates } from '../components/EmailDialog';
+import { PdfPreview } from '../components/DocPreview';
 
 type Row = { id: number; key: string; title: string; description: string; amount: string; showDetails: boolean };
 let rowId = 0;
@@ -271,6 +272,8 @@ export function InvoicePage() {
   const [savedJson, setSavedJson] = useState('');
   const [errors, setErrors] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | 'send' | 'delete'>(null);
+  // Set to a fresh number each time, so the preview always shows the invoice as just saved.
+  const [previewing, setPreviewing] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -359,10 +362,7 @@ export function InvoicePage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <div>
-        <Link to={`/jobs/${jobId}?tab=invoices`} className="text-sm text-brand-800 underline">
-          ← Back to job
-        </Link>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-xl font-semibold">Invoice #{invoice.number}</h1>
           {invoice.sentAt ? (
             <Badge tone="green">
@@ -492,10 +492,7 @@ export function InvoicePage() {
           </Button>
           <Button
             onClick={async () => {
-              const tab = window.open('about:blank', '_blank');
-              if (await save(true)) {
-                if (tab) tab.location.href = `/api/invoices/${invoice.id}/pdf`;
-              } else tab?.close();
+              if (await save(true)) setPreviewing(Date.now());
             }}
           >
             Preview PDF
@@ -532,6 +529,14 @@ export function InvoicePage() {
             void qc.invalidateQueries({ queryKey: ['invoices', jobId] });
             void qc.invalidateQueries({ queryKey: ['documents', jobId] });
           }}
+        />
+      )}
+      {previewing && (
+        <PdfPreview
+          title={`Invoice #${invoice.number}`}
+          url={`/api/invoices/${invoice.id}/pdf?v=${previewing}`}
+          downloadUrl={`/api/invoices/${invoice.id}/pdf?download=1`}
+          onClose={() => setPreviewing(null)}
         />
       )}
       {dialog === 'delete' && (

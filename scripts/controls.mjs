@@ -96,6 +96,7 @@ export const CONTROLS = [
   ['R66', 'Settings', 'Email templates: + New template, Insert a customer detail, Save template, Edit, Delete', 'Owners write templates with {{placeholders}}; starter templates include the three NC Farmer Roofing emails', ['R66']],
   ['A27', 'Email / Invoice', 'Send from the CRM (when the company mailbox is set up)', 'Sends from the company mailbox (invoice PDF attached), replies to the sender; tested against a real mail server', ['A27']],
   ['A28', 'Account menu / Email / Invoice', 'Connect Outlook, Disconnect, Send from my Outlook', 'Signs in with Microsoft and comes back; sends from the person\'s own Outlook (invoice PDF attached), copy in Sent Items', ['A28']],
+  ['A30', 'Every page that is not a main tab', 'Back button in the top bar', 'Goes to the page you came from, or up a level when the app was opened straight onto this page (an installed phone app has no browser Back)', ['A30']],
   ['A20', 'Contact form', 'Street address suggestions (click, arrow keys + Enter)', 'Fill street, city, state, ZIP and the house location (needs a Google Maps key)', ['A20']],
   ['A21', 'Contact page / Add property / Edit address', 'Satellite view; address suggestions', 'Shows the house from above; addresses typed by hand are looked up once and saved', ['A21', 'A20']],
   ['A22', 'Contact form / contact page', 'No Google Maps key', 'Address fields are plain and no map shows; Google is never contacted', ['A22']],

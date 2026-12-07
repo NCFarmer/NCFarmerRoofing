@@ -132,7 +132,8 @@ test('[A17] Job page › homeowner link, phone link and Directions', async ({ pa
   const c = await api.contact();
   await signIn(OWNER);
   await page.goto(`/jobs/${c.jobId}`);
-  await expect(page.getByRole('link', { name: c.phone })).toHaveAttribute('href', `tel:${c.phone}`);
+  // Shown as (919) 555-0101; the link still dials the plain number.
+  await expect(page.getByRole('link', { name: `(${c.phone.slice(0, 3)}) ${c.phone.slice(3, 6)}-${c.phone.slice(6)}` })).toHaveAttribute('href', `tel:${c.phone}`);
   await expect(page.getByRole('link', { name: 'Directions' })).toHaveAttribute('href', `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${c.street}, Raleigh, NC 27601`)}`);
   await page.getByRole('link', { name: c.name }).click();
   await expect(page).toHaveURL(new RegExp(`/contacts/${c.id}$`));
