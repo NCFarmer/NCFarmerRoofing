@@ -24,7 +24,7 @@ export const MAP_COLORS: Record<MapStatus, string> = { built: '#16a34a', open: '
 const STATUS_LABELS: Record<MapStatus, string> = {
   built: 'Build complete or later',
   open: 'In progress',
-  closed: 'Closed (no damage / lost)',
+  closed: 'Closed (no damage / denied / lost)',
 };
 // Raleigh, used only when no house has a location yet.
 const DEFAULT_CENTER = { lat: 35.7796, lng: -78.6382 };
@@ -221,7 +221,7 @@ export function MapPage() {
                 <li key={j.id}>
                   <Link to={`/jobs/${j.id}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-sm hover:bg-slate-50">
                     <span className="font-medium">Job #{j.id}</span>
-                    <Badge tone={mapStatus([j.stage]) === 'built' ? 'green' : mapStatus([j.stage]) === 'closed' ? 'slate' : 'blue'}>{STAGE_LABELS[j.stage]}</Badge>
+                    <Badge tone={mapStatus([j.stage]) === 'built' ? 'green' : mapStatus([j.stage]) === 'closed' ? 'slate' : 'blue'}>{j.stage === 'denied' ? 'Closed: denied' : STAGE_LABELS[j.stage]}</Badge>
                     <span className="text-slate-500">{JOB_TYPE_LABELS[j.jobType]}</span>
                     {j.totalValueCents !== null && <span className="font-medium">{fmtMoney(j.totalValueCents)}</span>}
                     <span className="ml-auto text-brand-800">Open ›</span>

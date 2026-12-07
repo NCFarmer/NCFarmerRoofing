@@ -132,8 +132,8 @@ export const JOB_TYPE_LABELS: Record<JobType, string> = { insurance: 'Insurance'
 
 /** Stages from Build complete onward: shown green on the jobs map. */
 export const BUILT_STAGES: readonly Stage[] = ['build_complete', 'completion_docs_sent', 'depreciation_received', 'paid_in_full'];
-/** Jobs that ended without a build: shown grey on the jobs map. (Denied stays "in progress": it may be appealed.) */
-export const CLOSED_STAGES: readonly Stage[] = ['closed_no_damage', 'closed_lost'];
+/** Jobs that ended without a build (denied claims included): shown grey on the jobs map. */
+export const CLOSED_STAGES: readonly Stage[] = ['closed_no_damage', 'denied', 'closed_lost'];
 
 export type MapStatus = 'built' | 'open' | 'closed';
 /** One marker per house: green if any job there reached Build complete, else blue if any is still open, else grey. */

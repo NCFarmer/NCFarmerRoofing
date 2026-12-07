@@ -13,8 +13,8 @@ afterAll(() => t.close());
 describe('marker colour', () => {
   it('is green from Build complete onward, grey only when every job ended without a build, otherwise blue', () => {
     for (const s of ['build_complete', 'completion_docs_sent', 'depreciation_received', 'paid_in_full']) expect(mapStatus([s])).toBe('built');
-    for (const s of ['new_lead', 'job_scheduled', 'acv_received', 'denied']) expect(mapStatus([s])).toBe('open');
-    expect(mapStatus(['closed_lost'])).toBe('closed');
+    for (const s of ['new_lead', 'job_scheduled', 'acv_received']) expect(mapStatus([s])).toBe('open');
+    for (const s of ['closed_lost', 'denied']) expect(mapStatus([s])).toBe('closed');
     expect(mapStatus(['closed_no_damage', 'closed_lost'])).toBe('closed');
     expect(mapStatus(['closed_lost', 'new_lead'])).toBe('open');
     expect(mapStatus(['new_lead', 'paid_in_full'])).toBe('built');

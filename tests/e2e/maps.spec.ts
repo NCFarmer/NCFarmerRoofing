@@ -301,8 +301,8 @@ test.describe('jobs map', () => {
       (await page.evaluate(() => (window as unknown as { __markerInfo?: () => { title: string; color: string }[] }).__markerInfo?.() ?? [])).find((m) => m.title.startsWith(name))?.color;
     await expect.poll(() => colorOf('Typedonly Mapper')).toBe('#2563eb');
     for (const name of ['Builtcomplete', 'Docssent', 'Deprec', 'Paidfull']) expect(await colorOf(`${name} Mapper`)).toBe('#16a34a');
-    for (const name of ['Scheduled', 'Denied']) expect(await colorOf(`${name} Mapper`)).toBe('#2563eb');
-    expect(await colorOf('Lostjob Mapper')).toBe('#94a3b8');
+    expect(await colorOf('Scheduled Mapper')).toBe('#2563eb');
+    for (const name of ['Denied', 'Lostjob']) expect(await colorOf(`${name} Mapper`)).toBe('#94a3b8');
 
     // The looked-up location was saved for next time.
     await expect
@@ -324,6 +324,8 @@ test.describe('jobs map', () => {
     await page.goBack();
     await page.getByTestId('map-house').filter({ hasText: 'Lostjob Mapper' }).click();
     await expect(panel).toContainText('Closed: lost');
+    await page.getByTestId('map-house').filter({ hasText: 'Denied Mapper' }).click();
+    await expect(panel).toContainText('Closed: denied');
     await panel.getByRole('button', { name: 'Close' }).click();
     await expect(panel).toHaveCount(0);
   });
