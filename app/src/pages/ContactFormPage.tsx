@@ -93,8 +93,8 @@ export function ContactFormPage() {
   };
 
   const required: (keyof FormState)[] = editing
-    ? ['firstName', 'lastName', 'phone', 'leadSource', 'assignedRepId']
-    : ['firstName', 'lastName', 'phone', 'leadSource', 'assignedRepId', 'street', 'city', 'state', 'zip'];
+    ? ['firstName', 'leadSource', 'assignedRepId']
+    : ['firstName', 'leadSource', 'assignedRepId', 'street', 'city', 'state', 'zip'];
 
   const save = async (force = false) => {
     const missing = required.filter((k) => !form[k].trim());

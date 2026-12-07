@@ -165,12 +165,16 @@ export function ContactPage() {
             <dt className="text-slate-500">Phone</dt>
             <dd className="font-medium">{fmtPhone(c.phone) || "—"}</dd>
             <dd className="mt-1.5 flex gap-2">
-              <a href={telHref(c.phone)} className="inline-flex items-center rounded-lg bg-brand-800 px-3 py-1.5 text-sm font-medium text-white">
-                Call
-              </a>
-              <a href={smsHref(c.phone)} className="inline-flex items-center rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium">
-                Text
-              </a>
+              {c.phone && (
+                <>
+                  <a href={telHref(c.phone)} className="inline-flex items-center rounded-lg bg-brand-800 px-3 py-1.5 text-sm font-medium text-white">
+                    Call
+                  </a>
+                  <a href={smsHref(c.phone)} className="inline-flex items-center rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium">
+                    Text
+                  </a>
+                </>
+              )}
               {c.canEdit && (
                 <button type="button" onClick={() => setEmailing(true)} className="inline-flex items-center rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium">
                   Email
@@ -368,7 +372,7 @@ export function ContactPage() {
           // The newest job is the usual subject.
           defaultJobId={Math.max(...c.properties.flatMap((p) => p.jobs.map((j) => j.id)))}
           contactId={c.id}
-          homeownerName={`${c.firstName} ${c.lastName}`}
+          homeownerName={`${c.firstName} ${c.lastName}`.trim()}
           homeownerEmail={c.email}
           onClose={() => setEmailing(false)}
         />

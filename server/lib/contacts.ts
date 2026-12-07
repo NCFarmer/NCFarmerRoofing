@@ -68,9 +68,8 @@ export function validateContact(db: DB, body: Record<string, unknown>): { values
   const assignedRepId = Number(body.assignedRepId);
 
   if (!firstName) errors.firstName = 'required';
-  if (!lastName) errors.lastName = 'required';
-  if (!phone) errors.phone = 'required';
-  else if (phoneKey(phone).length < 7) errors.phone = 'enter at least 7 digits';
+  // Last name and phone are optional (a lead is often just "Mike" at an address); a phone that is typed must be usable.
+  if (phone && phoneKey(phone).length < 7) errors.phone = 'enter at least 7 digits';
   if (!leadSource) errors.leadSource = 'required';
   else if (!LEAD_SOURCES.includes(leadSource)) errors.leadSource = 'unknown lead source';
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'enter a valid email address';
@@ -129,7 +128,7 @@ export function findDuplicates(
     const p = db.select().from(properties).where(eq(properties.contactId, contactId)).get();
     matches.set(contactId, {
       id: c.id,
-      name: `${c.firstName} ${c.lastName}`,
+      name: `${c.firstName} ${c.lastName}`.trim(),
       phone: c.phone,
       address: p ? formatAddress(p) : null,
       archived: c.archived,

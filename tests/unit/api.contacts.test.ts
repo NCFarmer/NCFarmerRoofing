@@ -20,10 +20,27 @@ describe('contacts API', () => {
   it('requires the fields marked * and says which are missing', async () => {
     const res = await t.as(OWNER).post('/api/contacts', { firstName: 'A' });
     expect(res.status).toBe(400);
-    expect(res.json.message).toContain('Last name');
-    expect(res.json.message).toContain('Phone');
     expect(res.json.message).toContain('Lead source');
-    expect(res.json.fields).toMatchObject({ lastName: 'required', phone: 'required', street: 'required', zip: 'required' });
+    expect(res.json.message).not.toContain('Last name');
+    expect(res.json.message).not.toContain('Phone');
+    expect(res.json.fields).toMatchObject({ street: 'required', zip: 'required' });
+    expect(res.json.fields.lastName).toBeUndefined();
+    expect(res.json.fields.phone).toBeUndefined();
+  });
+
+  it('saves a contact with no last name or phone, and still rejects a phone that is too short', async () => {
+    const res = await t.as(OWNER).post('/api/contacts', contactBody({ firstName: 'Mike', lastName: '', phone: '', street: '9 Nophone Ct', zip: '27601' }));
+    expect(res.status).toBe(200);
+    const saved = await t.as(OWNER).get(`/api/contacts/${res.json.id}`);
+    expect(saved.json).toMatchObject({ firstName: 'Mike', lastName: '', phone: '' });
+    // Two contacts without a phone are not duplicates of each other.
+    const dup = await t.as(OWNER).post('/api/contacts/check-duplicates', { phone: '', street: '10 Other Ct', city: 'Raleigh', zip: '27601' });
+    expect(dup.json).toEqual([]);
+    const board = await t.as(OWNER).get('/api/jobs');
+    expect(board.json.some((j: { homeownerName: string }) => j.homeownerName === 'Mike')).toBe(true);
+    const short = await t.as(OWNER).post('/api/contacts', contactBody({ firstName: 'Bad', phone: '123', street: '11 Short Ct', zip: '27601' }));
+    expect(short.status).toBe(400);
+    expect(short.json.fields).toMatchObject({ phone: 'enter at least 7 digits' });
   });
 
   it('creates a contact with its first property and a New lead job', async () => {

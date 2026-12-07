@@ -158,7 +158,7 @@ test('[R49] Settings › Import contacts (CSV): mapping with 10-row preview, dup
   await page.getByLabel('Column for Notes').selectOption('');
   await page.getByRole('button', { name: 'Next: check for duplicates' }).click();
 
-  await expect(page.getByTestId('check-summary')).toHaveText('5 ready · 3 possible duplicates · 4 with problems');
+  await expect(page.getByTestId('check-summary')).toHaveText('6 ready · 3 possible duplicates · 3 with problems');
   const dupes = page.getByTestId('dupe-row');
   await expect(dupes).toHaveCount(3);
   await expect(dupes.filter({ hasText: 'Row 4' })).toContainText('same phone');
@@ -169,12 +169,13 @@ test('[R49] Settings › Import contacts (CSV): mapping with 10-row preview, dup
   await page.getByRole('button', { name: 'Import', exact: true }).click();
 
   const result = page.getByRole('region', { name: 'Import result' });
-  await expect(result).toContainText('Imported: 6');
+  await expect(result).toContainText('Imported: 7');
   await expect(result).toContainText('Skipped: 2');
-  await expect(result).toContainText('Failed: 4');
+  await expect(result).toContainText('Failed: 3');
   const failed = page.getByTestId('failed-list');
-  await expect(failed).toContainText('Row 7 (Sam Price): Please fill in: Phone.');
-  await expect(failed).toContainText('Row 8: Please fill in: First name, Last name.');
+  // Row 7 (Sam Price) has no phone, which is allowed.
+  await expect(failed).not.toContainText('Sam Price');
+  await expect(failed).toContainText('Row 8: Please fill in: First name.');
   await expect(failed).toContainText('Row 9 (Olivia Grant)');
   await expect(failed).toContainText('ZIP');
   await expect(failed).toContainText('Row 10 (Henry Moss): Please fill in: Street, City, State, ZIP.');

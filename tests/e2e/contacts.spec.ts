@@ -95,8 +95,8 @@ test('[R11] Contacts › + New contact opens the new contact form', async ({ pag
 test.describe('contact form', () => {
   async function fill(page: import('@playwright/test').Page, v: Record<string, string>) {
     if (v.first) await page.getByLabel('First name *').fill(v.first);
-    if (v.last) await page.getByLabel('Last name *').fill(v.last);
-    if (v.phone) await page.getByLabel('Phone *').fill(v.phone);
+    if (v.last) await page.getByLabel('Last name').fill(v.last);
+    if (v.phone) await page.getByLabel('Phone', { exact: true }).fill(v.phone);
     if (v.source) await page.getByLabel('Lead source *').selectOption(v.source);
     if (v.storm) await page.getByLabel('Storm tag').fill(v.storm);
     if (v.street) await page.getByLabel('Street *').fill(v.street);
@@ -108,7 +108,7 @@ test.describe('contact form', () => {
     await signIn(REP);
     await page.goto('/contacts/new');
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('alert')).toContainText('Please fill in: First name, Last name, Phone, Lead source, Street, City, ZIP.');
+    await expect(page.getByRole('alert')).toContainText('Please fill in: First name, Lead source, Street, City, ZIP.');
     const tag = uid();
     const phone = `919${rand7()}`;
     await fill(page, { first: 'Nina', last: `Form${tag}`, phone, source: 'storm_canvass', storm: `S-${tag}`, street: `12 ${tag} Creek Ln`, city: 'Cary', zip: '27513' });
@@ -120,6 +120,17 @@ test.describe('contact form', () => {
     expect(saved).toMatchObject({ phone, leadSource: 'storm_canvass', stormTag: `S-${tag}`, assignedRepId: REP });
     expect(saved.properties[0]).toMatchObject({ street: `12 ${tag} Creek Ln`, city: 'Cary', state: 'NC', zip: '27513' });
     expect(saved.properties[0].jobs[0].stage).toBe('new_lead');
+  });
+
+  test('[R12] Contact form › Last name and phone can be left blank', async ({ page, signIn }) => {
+    await signIn(REP);
+    await page.goto('/contacts/new');
+    const tag = uid();
+    await fill(page, { first: `Solo${tag}`, source: 'referral', street: `14 ${tag} Blank Ln`, city: 'Cary', zip: '27513' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page).toHaveURL(/\/contacts\/\d+$/);
+    await expect(page.getByRole('heading', { name: `Solo${tag}` })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Call' })).toHaveCount(0);
   });
 
   test('[R13] Contact form › Open existing (duplicate by phone) opens the match without saving', async ({ page, signIn, api }) => {
@@ -194,7 +205,7 @@ test.describe('contact page', () => {
     await page.getByRole('link', { name: 'Edit', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Edit contact' })).toBeVisible();
     await expect(page.getByLabel('First name *')).toHaveValue('Pat');
-    await expect(page.getByLabel('Phone *')).toHaveValue(c.phone);
+    await expect(page.getByLabel('Phone', { exact: true })).toHaveValue(c.phone);
     await expect(page.getByLabel('Email')).toHaveValue('old@example.com');
     await expect(page.getByLabel('Notes')).toHaveValue('Old note');
     await page.getByLabel('First name *').fill('Patricia');

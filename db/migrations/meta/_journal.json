@@ -57,6 +57,13 @@
       "when": 1796659494766,
       "tag": "0007_deposit_date",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796745894766,
+      "tag": "0008_retire_inspection_stages",
+      "breakpoints": true
     }
   ]
 }

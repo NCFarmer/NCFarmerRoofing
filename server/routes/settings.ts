@@ -162,7 +162,7 @@ export function settingsRoutes(app: FastifyInstance, ctx: Ctx) {
         companyAddress: getSetting(db, 'companyAddress') ?? '',
         logoPng,
         jobAddress: formatAddress(property),
-        homeownerName: `${contact.firstName} ${contact.lastName}`,
+        homeownerName: `${contact.firstName} ${contact.lastName}`.trim(),
         claimNumber: job.claimNumber,
         date: dateLabel,
       },

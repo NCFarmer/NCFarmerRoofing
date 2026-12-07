@@ -339,7 +339,7 @@ export function JobPage() {
   if (q.error || !q.data) return <ErrorBox error={q.error} />;
   const job = q.data;
   const tab = requested === 'invoices' && !job.permissions.invoices ? 'photos' : requested;
-  const name = `${job.contact.firstName} ${job.contact.lastName}`;
+  const name = `${job.contact.firstName} ${job.contact.lastName}`.trim();
 
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: ['job', jobId] });
@@ -401,9 +401,11 @@ export function JobPage() {
           </h1>
           <p className="text-sm text-slate-600">{job.property.address}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-            <a href={telHref(job.contact.phone)} className="font-medium text-brand-800 underline">
-              {fmtPhone(job.contact.phone)}
-            </a>
+            {job.contact.phone && (
+              <a href={telHref(job.contact.phone)} className="font-medium text-brand-800 underline">
+                {fmtPhone(job.contact.phone)}
+              </a>
+            )}
             <a href={directionsUrl(job.property.address)} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-800 underline">
               Directions
             </a>

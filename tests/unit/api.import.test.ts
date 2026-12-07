@@ -30,19 +30,19 @@ describe('Pipedrive CSV import', () => {
     expect(byRow[4].duplicates[0]).toMatchObject({ reasons: ['phone'] });
     expect(byRow[5].duplicates[0]).toMatchObject({ reasons: ['address'] });
     expect(byRow[6].duplicates[0]).toMatchObject({ inFileRow: 1, reasons: ['address'] });
-    expect(byRow[7].error).toContain('Phone');
     expect(byRow[8].error).toContain('First name');
     expect(byRow[9].error).toContain('ZIP');
     expect(byRow[10].error).toContain('Street');
-    for (const r of [1, 2, 3, 11, 12]) expect(byRow[r]).toMatchObject({ valid: true, duplicates: [] });
+    // Row 7 has no phone, which is allowed.
+    for (const r of [1, 2, 3, 7, 11, 12]) expect(byRow[r]).toMatchObject({ valid: true, duplicates: [] });
   });
 
   it('imports good rows, skips duplicates by default, reports every failure', async () => {
     const res = await t.as(OWNER).post('/api/import/commit', { csv, mapping, decisions: { 5: 'import' } });
     const s = res.json;
-    expect(s.imported.map((r: { row: number }) => r.row)).toEqual([1, 2, 3, 5, 11, 12]);
+    expect(s.imported.map((r: { row: number }) => r.row)).toEqual([1, 2, 3, 5, 7, 11, 12]);
     expect(s.skipped.map((r: { row: number }) => r.row)).toEqual([4, 6]);
-    expect(s.failed.map((r: { row: number }) => r.row)).toEqual([7, 8, 9, 10]);
+    expect(s.failed.map((r: { row: number }) => r.row)).toEqual([8, 9, 10]);
     expect(s.failed.every((f: { reason: string }) => f.reason.length > 0)).toBe(true);
     expect(s.imported.length + s.skipped.length + s.failed.length).toBe(12);
     expect(s.warnings.map((w: { message: string }) => w.message).join(' ')).toContain('Unknown Person');

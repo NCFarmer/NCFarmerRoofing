@@ -60,7 +60,7 @@ test('[R02] Board › Card drag by touch (long-press and drag)', async ({ page, 
   await signIn(OWNER);
   await page.goto(`/?storm=${encodeURIComponent(j.storm)}`);
   const from = (await card(page, j.name).boundingBox())!;
-  const target = column(page, 'inspection_scheduled');
+  const target = column(page, 'follow_up_soon');
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: string, x: number, y: number) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] } as never);
@@ -76,7 +76,7 @@ test('[R02] Board › Card drag by touch (long-press and drag)', async ({ page, 
   const tx = to.x + to.width / 2;
   for (let i = 1; i <= 4; i++) await touch('touchMove', tx + i, sy + 40);
   await touch('touchEnd', tx, sy + 40);
-  await expect.poll(async () => (await api.job(j.jobId)).stage).toBe('inspection_scheduled');
+  await expect.poll(async () => (await api.job(j.jobId)).stage).toBe('follow_up_soon');
   expect((await lastMove(api, j.jobId)).userName).toBe('Nicholas Falk');
 });
 

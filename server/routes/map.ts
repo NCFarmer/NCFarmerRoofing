@@ -35,7 +35,7 @@ export function mapRoutes(app: FastifyInstance, { db }: Ctx) {
         entry = {
           propertyId: property.id,
           contactId: contact.id,
-          homeownerName: `${contact.firstName} ${contact.lastName}`,
+          homeownerName: `${contact.firstName} ${contact.lastName}`.trim(),
           address: formatAddress(property),
           lat: property.lat,
           lng: property.lng,

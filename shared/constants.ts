@@ -23,8 +23,6 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
 export const MAIN_STAGES = [
   'new_lead',
   'follow_up_soon',
-  'inspection_scheduled',
-  'inspection_complete',
   'agreement_signed',
   'claim_filed',
   'adjuster_meeting_scheduled',
@@ -41,11 +39,15 @@ export const MAIN_STAGES = [
 export const SIDE_STAGES = ['closed_no_damage', 'denied', 'closed_lost'] as const;
 export const STAGES = [...MAIN_STAGES, ...SIDE_STAGES] as const;
 export type Stage = (typeof STAGES)[number];
-export const STAGE_LABELS: Record<Stage, string> = {
-  new_lead: 'New lead',
-  follow_up_soon: 'Follow up soon',
+// Stages that were removed from the board. Their names stay so old stage history still reads properly.
+const RETIRED_STAGE_LABELS = {
   inspection_scheduled: 'Inspection scheduled',
   inspection_complete: 'Inspection complete',
+};
+export const STAGE_LABELS: Record<Stage, string> = {
+  ...RETIRED_STAGE_LABELS,
+  new_lead: 'New lead',
+  follow_up_soon: 'Follow up soon',
   agreement_signed: 'Agreement signed',
   claim_filed: 'Claim filed',
   adjuster_meeting_scheduled: 'Adjuster meeting scheduled',

@@ -34,7 +34,7 @@ const snippet = (body: string, max = 120) => {
 
 function jobLabel(db: DB, jobId: number) {
   const { property, contact } = loadJob(db, jobId);
-  return { homeowner: `${contact.firstName} ${contact.lastName}`, street: property.street };
+  return { homeowner: `${contact.firstName} ${contact.lastName}`.trim(), street: property.street };
 }
 
 function serializeNotes(db: DB, rows: (typeof notes.$inferSelect)[]) {
@@ -225,7 +225,7 @@ export function noteRoutes(app: FastifyInstance, { db }: Ctx) {
     );
     const where = (r: { job: typeof jobs.$inferSelect; property: typeof properties.$inferSelect; contact: typeof contacts.$inferSelect }) => ({
       jobId: r.job.id,
-      homeownerName: `${r.contact.firstName} ${r.contact.lastName}`,
+      homeownerName: `${r.contact.firstName} ${r.contact.lastName}`.trim(),
       street: r.property.street,
     });
     const updates = news.map((r) => ({

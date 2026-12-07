@@ -175,6 +175,8 @@ Replaces the "Who's using this?" picker and the shared site password (`SITE_PASS
 - **Changed rule (replaces "Paid in full, by paid date" above):** a job's total value counts toward revenue on its **Deposit date**, in that date's year and quarter. The deposit date is filled in with today the first time a job reaches **Job scheduled** or any later stage, and can be typed or corrected on the job (Details). Ticking Paid in full on a job with no deposit date uses the paid date. Jobs in Closed: no damage, Denied or Closed: lost don't count.
 - **Existing jobs:** jobs already at Job scheduled or later got a deposit date of one week before their build date (about when the deposit came in), or else their paid date, or else the day they entered their current stage.
 - **Follow up soon** is a pipeline stage right after New lead.
+- **Inspection scheduled / Inspection complete** were removed from the pipeline (not used). The board goes New lead → Follow up soon → Agreement signed. Old stage history keeps the names; the inspection date field and Inspection photo album are unchanged.
+- **Last name and phone are optional** on a contact (new, edit and CSV import). A typed phone still needs 7+ digits; Call/Text buttons only show when there is a phone.
 
 ## Board, map and revenue leader (Dec 2026)
 

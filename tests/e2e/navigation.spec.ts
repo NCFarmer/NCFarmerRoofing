@@ -64,7 +64,8 @@ test('[A30] Navigation › Back button on every page that is not a main tab: con
   await back.click();
   await expect(page).toHaveURL(new RegExp(`/contacts/${c.id}$`));
   await back.click();
-  await expect(page).toHaveURL(/\/contacts$/);
+  // Back returns to the list, with the search still in place if it had reached the address bar.
+  await expect(page).toHaveURL(/\/contacts(\?q=.*)?$/);
   await expect(back).toHaveCount(0);
   // Opened straight onto a page (nothing to go back to): Back goes up a level instead.
   const fresh = await page.context().newPage();

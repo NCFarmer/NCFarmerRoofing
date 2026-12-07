@@ -250,7 +250,7 @@ export function photoRoutes(app: FastifyInstance, { db, storage, config }: Ctx) 
     return serialized.map((p, i) => ({
       ...p,
       address: formatAddress(rows[i].property),
-      homeownerName: `${rows[i].contact.firstName} ${rows[i].contact.lastName}`,
+      homeownerName: `${rows[i].contact.firstName} ${rows[i].contact.lastName}`.trim(),
     }));
   });
 }

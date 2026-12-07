@@ -97,7 +97,7 @@ async function renderPdf(ctx: Ctx, inv: Invoice) {
     company: { name: company.companyName, address: company.companyAddress, phone: company.companyPhone, website: company.companyWebsite, logoPng },
     number: inv.number,
     issuedOn: longDate(inv.issuedOn),
-    billTo: { name: `${contact.firstName} ${contact.lastName}`, address: formatAddress(property), email: contact.email, phone: contact.phone },
+    billTo: { name: `${contact.firstName} ${contact.lastName}`.trim(), address: formatAddress(property), email: contact.email, phone: contact.phone },
     job: { id: job.id, claimNumber: job.claimNumber, insuranceCompany: job.insuranceCompany },
     items: t.items,
     totalCents: t.totalCents,

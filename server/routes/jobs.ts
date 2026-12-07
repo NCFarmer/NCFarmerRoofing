@@ -44,7 +44,7 @@ export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
         stageEnteredAt: job.stageEnteredAt,
         deniedAction: job.deniedAction,
         contactId: contact.id,
-        homeownerName: `${contact.firstName} ${contact.lastName}`,
+        homeownerName: `${contact.firstName} ${contact.lastName}`.trim(),
         address: formatAddress(property),
         assignedRepId: contact.assignedRepId,
         repName,

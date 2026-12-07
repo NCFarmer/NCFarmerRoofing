@@ -102,10 +102,7 @@ export function importRoutes(app: FastifyInstance, { db }: Ctx) {
     const csv = String(b.csv ?? '');
     const { headers } = parseCsv(csv);
     const mapping = readMapping(b.mapping, headers.length);
-    if (mapping.fullName === undefined && (mapping.firstName === undefined || mapping.lastName === undefined)) {
-      throw badRequest('Map a Name column, or both First name and Last name.');
-    }
-    if (mapping.phone === undefined) throw badRequest('Map a Phone column.');
+    if (mapping.fullName === undefined && mapping.firstName === undefined) throw badRequest('Map a Name or First name column.');
     return prepare(db, me, csv, mapping).map(({ values, ...rest }) => ({ ...rest, valid: !!values }));
   });
 

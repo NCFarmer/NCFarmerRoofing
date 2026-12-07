@@ -42,7 +42,7 @@ export function mergeValues(c: MergeContext): Record<EmailFieldKey, string> {
   return {
     first_name: c.contact.firstName,
     last_name: c.contact.lastName,
-    full_name: `${c.contact.firstName} ${c.contact.lastName}`,
+    full_name: `${c.contact.firstName} ${c.contact.lastName}`.trim(),
     email: c.contact.email ?? '',
     phone: c.contact.phone ? formatPhone(c.contact.phone) : '',
     address: formatAddress(c.property),

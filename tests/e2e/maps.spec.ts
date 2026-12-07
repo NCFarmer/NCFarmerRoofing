@@ -137,8 +137,8 @@ test.describe('with a Google Maps key', () => {
     await open(page, context, '/contacts/new');
     const tag = uid();
     await page.getByLabel('First name *').fill('Map');
-    await page.getByLabel('Last name *').fill(`Test${tag}`);
-    await page.getByLabel('Phone *').fill(`919${rand7()}`);
+    await page.getByLabel('Last name').fill(`Test${tag}`);
+    await page.getByLabel('Phone', { exact: true }).fill(`919${rand7()}`);
     await page.getByLabel('Lead source *').selectOption('referral');
     const street = page.getByLabel('Street *');
     await expect(street).toHaveAttribute('role', 'combobox');
