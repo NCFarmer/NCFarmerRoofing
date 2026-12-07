@@ -47,10 +47,11 @@ test('[PERM] Sales rep › own leads editable; other leads view-only; no Setting
   await page.goto(`/contacts/${w.other.id}`);
   await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Archive' })).toHaveCount(0);
-  // Board: own card can move, the other is locked.
+  // Board: only their own cards, and no rep filter.
   await page.goto(`/?storm=${w.storm}`);
   await expect(page.getByLabel(`Stage for ${w.own.name}`)).toBeEnabled();
-  await expect(page.getByLabel(`Stage for ${w.other.name}`)).toBeDisabled();
+  await expect(page.getByLabel(`Stage for ${w.other.name}`)).toHaveCount(0);
+  await expect(page.getByLabel('Filter by rep')).toHaveCount(0);
   // API agrees.
   const rep = api.as(REP);
   expect(await rep.status('post', `/api/jobs/${w.other.jobId}/stage`, { stage: 'claim_filed' })).toBe(403);

@@ -214,6 +214,9 @@ export interface Revenue {
   company: RevenueSplit | null;
   reps: (RevenueSplit & { id: number; name: string; active: boolean })[];
   missingValue: number;
+  /** The current calendar quarter, like "Q4 2026", and who has the most revenue in it (more than one name on a tie; empty when nobody has any yet). */
+  leadingQuarter: string;
+  leaders: string[];
 }
 
 export interface NoteTask {

@@ -20,11 +20,12 @@ interface MapEntry {
   jobs: { id: number; stage: Stage; jobType: 'insurance' | 'retail'; totalValueCents: number | null }[];
 }
 
-export const MAP_COLORS: Record<MapStatus, string> = { built: '#16a34a', open: '#2563eb', closed: '#94a3b8' };
+export const MAP_COLORS: Record<MapStatus, string> = { built: '#16a34a', open: '#2563eb', warm: '#f97316', closed: '#94a3b8' };
 const STATUS_LABELS: Record<MapStatus, string> = {
   built: 'Build complete or later',
   open: 'In progress',
-  closed: 'Closed (no damage / denied / lost)',
+  warm: 'Warm lead (follow up soon)',
+  closed: 'Closed (denied / lost)',
 };
 // Raleigh, used only when no house has a location yet.
 const DEFAULT_CENTER = { lat: 35.7796, lng: -78.6382 };
@@ -39,12 +40,14 @@ export function MapPage() {
   const fitted = useRef(false);
   const [found, setFound] = useState<Record<number, { lat: number; lng: number } | null>>({});
   const [selected, setSelected] = useState<number | null>(null);
+  // Closed houses (denied / lost) stay off the map until asked for.
+  const [showClosed, setShowClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const lookingUp = useRef(new Set<number>()); // houses already being looked up, so a refresh doesn't repeat them
 
   // Each house with the location to show it at (saved, or looked up on this visit).
-  const houses = useMemo(
+  const allHouses = useMemo(
     () =>
       (q.data ?? []).map((h) => {
         const pos = h.lat !== null && h.lng !== null ? { lat: h.lat, lng: h.lng } : (found[h.propertyId] ?? null);
@@ -52,10 +55,11 @@ export function MapPage() {
       }),
     [q.data, found],
   );
-  const waiting = houses.filter((h) => !h.pos && !(h.propertyId in found)).length;
+  const houses = useMemo(() => (showClosed ? allHouses : allHouses.filter((h) => h.status !== 'closed')), [allHouses, showClosed]);
+  const waiting = allHouses.filter((h) => !h.pos && !(h.propertyId in found)).length;
   const notFound = houses.filter((h) => !h.pos && h.propertyId in found);
-  const counts = { built: 0, open: 0, closed: 0 } as Record<MapStatus, number>;
-  for (const h of houses) counts[h.status]++;
+  const counts = { built: 0, open: 0, warm: 0, closed: 0 } as Record<MapStatus, number>;
+  for (const h of allHouses) counts[h.status]++;
 
   // Create the map once.
   useEffect(() => {
@@ -176,13 +180,21 @@ export function MapPage() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="mr-auto text-xl font-semibold">Map</h1>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Legend">
-          {(['built', 'open', 'closed'] as const).map((s) => (
+          {(['built', 'open', 'warm'] as const).map((s) => (
             <li key={s} className="flex items-center gap-1.5" data-testid={`legend-${s}`}>
               <span aria-hidden className="h-3 w-3 rounded-full ring-2 ring-white" style={{ background: MAP_COLORS[s] }} />
               <span className="text-slate-700">{STATUS_LABELS[s]}</span>
               <span className="text-slate-500">({counts[s]})</span>
             </li>
           ))}
+          <li data-testid="legend-closed">
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input type="checkbox" className="h-4 w-4" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
+              <span aria-hidden className="h-3 w-3 rounded-full ring-2 ring-white" style={{ background: MAP_COLORS.closed }} />
+              <span className="text-slate-700">Show closed (denied / lost)</span>
+              <span className="text-slate-500">({counts.closed})</span>
+            </label>
+          </li>
         </ul>
       </div>
       {waiting > 0 && (
@@ -221,7 +233,7 @@ export function MapPage() {
                 <li key={j.id}>
                   <Link to={`/jobs/${j.id}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-sm hover:bg-slate-50">
                     <span className="font-medium">Job #{j.id}</span>
-                    <Badge tone={mapStatus([j.stage]) === 'built' ? 'green' : mapStatus([j.stage]) === 'closed' ? 'slate' : 'blue'}>{j.stage === 'denied' ? 'Closed: denied' : STAGE_LABELS[j.stage]}</Badge>
+                    <Badge tone={mapStatus([j.stage]) === 'built' ? 'green' : mapStatus([j.stage]) === 'closed' ? 'slate' : mapStatus([j.stage]) === 'warm' ? 'amber' : 'blue'}>{j.stage === 'denied' ? 'Closed: denied' : STAGE_LABELS[j.stage]}</Badge>
                     <span className="text-slate-500">{JOB_TYPE_LABELS[j.jobType]}</span>
                     {j.totalValueCents !== null && <span className="font-medium">{fmtMoney(j.totalValueCents)}</span>}
                     <span className="ml-auto text-brand-800">Open ›</span>

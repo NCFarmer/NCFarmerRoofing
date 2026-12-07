@@ -62,6 +62,15 @@ describe('sales rep', () => {
     expect(all).toEqual(expect.arrayContaining([ownContact, otherContact]));
     expect((await t.as(REP).get(`/api/contacts/${otherContact}`)).status).toBe(200);
   });
+  it('sees only their own jobs on the board, but every house on the map; owners see every job', async () => {
+    const board = (await t.as(REP).get('/api/jobs')).json.map((j: { id: number }) => j.id);
+    expect(board).toContain(ownJob);
+    expect(board).not.toContain(otherJob);
+    const map = (await t.as(REP).get('/api/map')).json.flatMap((h: { jobs: { id: number }[] }) => h.jobs.map((j) => j.id));
+    expect(map).toEqual(expect.arrayContaining([ownJob, otherJob]));
+    const owner = (await t.as(OWNER).get('/api/jobs')).json.map((j: { id: number }) => j.id);
+    expect(owner).toEqual(expect.arrayContaining([ownJob, otherJob]));
+  });
   it('moves and edits only own leads', async () => {
     expect((await t.as(REP).post(`/api/jobs/${ownJob}/stage`, { stage: 'claim_filed' })).status).toBe(200);
     expect((await t.as(REP).post(`/api/jobs/${otherJob}/stage`, { stage: 'claim_filed' })).status).toBe(403);

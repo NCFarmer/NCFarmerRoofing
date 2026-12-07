@@ -105,6 +105,8 @@ test('[R53] Revenue › wheels per rep and company total, insurance and retail, 
   await expect(page.getByTestId(`wheel-rep-${rep.id}`).getByTestId('wheel-total')).toHaveText('$32,000');
   await expect(page.getByTestId('wheel-company')).toHaveCount(0);
   await expect(page.locator('[data-testid^="wheel-rep-"]')).toHaveCount(1);
+  // Everyone sees who is leading the current quarter (the name only).
+  await expect(page.getByTestId('quarter-leader')).toContainText('Leading this quarter:');
 });
 
 test('[R53] Revenue › a rep with no paid jobs gets an empty $0 wheel; crew have no Revenue page', async ({ page, signIn, api }) => {

@@ -14,6 +14,10 @@ describe('marker colour', () => {
   it('is green from Build complete onward, grey only when every job ended without a build, otherwise blue', () => {
     for (const s of ['build_complete', 'completion_docs_sent', 'depreciation_received', 'paid_in_full']) expect(mapStatus([s])).toBe('built');
     for (const s of ['new_lead', 'job_scheduled', 'acv_received']) expect(mapStatus([s])).toBe('open');
+    // Follow up soon is a warm lead (orange) unless the house has something further along.
+    expect(mapStatus(['follow_up_soon'])).toBe('warm');
+    expect(mapStatus(['follow_up_soon', 'denied'])).toBe('warm');
+    expect(mapStatus(['follow_up_soon', 'claim_filed'])).toBe('open');
     for (const s of ['closed_lost', 'denied']) expect(mapStatus([s])).toBe('closed');
     expect(mapStatus(['closed_no_damage', 'closed_lost'])).toBe('closed');
     expect(mapStatus(['closed_lost', 'new_lead'])).toBe('open');

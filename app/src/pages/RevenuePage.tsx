@@ -74,6 +74,11 @@ export function RevenuePage() {
       {q.error && <ErrorBox error={q.error} />}
       {q.data && (
         <>
+          <p data-testid="quarter-leader" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <span aria-hidden>🏆 </span>
+            <span className="font-semibold">Leading this quarter:</span>{' '}
+            {q.data.leaders.length ? <strong>{q.data.leaders.join(' and ')}</strong> : 'nobody yet'} <span className="text-amber-800">({q.data.leadingQuarter})</span>
+          </p>
           {q.data.missingValue > 0 && (
             <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
               {q.data.missingValue} sold job{q.data.missingValue === 1 ? ' has' : 's have'} no total job value entered, so {q.data.missingValue === 1 ? "it isn't" : "they aren't"} in these

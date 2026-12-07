@@ -173,6 +173,7 @@ export function BoardPage() {
       </div>
 
       <div className="flex flex-wrap items-end gap-2 px-4 pb-3" role="group" aria-label="Board filters">
+        {user.role !== 'rep' && (
         <select aria-label="Filter by rep" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.rep} onChange={(e) => setParam('rep', e.target.value)}>
           <option value="">All reps</option>
           {reps.data?.map((r) => (
@@ -181,6 +182,7 @@ export function BoardPage() {
             </option>
           ))}
         </select>
+        )}
         <select aria-label="Filter by storm tag" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.storm} onChange={(e) => setParam('storm', e.target.value)}>
           <option value="">All storm tags</option>
           {stormTags.data?.map((t) => (

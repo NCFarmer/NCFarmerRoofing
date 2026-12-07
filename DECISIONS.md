@@ -175,3 +175,9 @@ Replaces the "Who's using this?" picker and the shared site password (`SITE_PASS
 - **Changed rule (replaces "Paid in full, by paid date" above):** a job's total value counts toward revenue on its **Deposit date**, in that date's year and quarter. The deposit date is filled in with today the first time a job reaches **Job scheduled** or any later stage, and can be typed or corrected on the job (Details). Ticking Paid in full on a job with no deposit date uses the paid date. Jobs in Closed: no damage, Denied or Closed: lost don't count.
 - **Existing jobs:** jobs already at Job scheduled or later got a deposit date of one week before their build date (about when the deposit came in), or else their paid date, or else the day they entered their current stage.
 - **Follow up soon** is a pipeline stage right after New lead.
+
+## Board, map and revenue leader (Dec 2026)
+
+- **Board:** sales reps see only the jobs assigned to them (enforced by the server) and have no rep filter. Owners and office see everyone and can filter by rep. Reps still see every house on the Map, read-only for jobs that aren't theirs.
+- **Map colours:** green = Build complete or later; blue = in progress; **orange = warm lead** (Follow up soon); grey = closed (Denied, Closed: lost, Closed: no damage). Closed houses are hidden until **Show closed** is ticked (off each time the map opens).
+- **Leading this quarter:** the Revenue page tells everyone which rep or owner has the most revenue in the current calendar quarter. Only the name is shown, never the amount; a tie names both; "nobody yet" when there is none.

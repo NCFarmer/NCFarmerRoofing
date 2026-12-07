@@ -17,7 +17,7 @@ const TEXT_FIELDS = ['insuranceCompany', 'claimNumber', 'adjusterName', 'adjuste
 const BOOL_FIELDS = ['acvReceived', 'depreciationReceived', 'paidInFull'] as const;
 
 export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
-  // Board data: every job on a non-archived contact.
+  // Board data: every job on a non-archived contact. Sales reps get only the jobs assigned to them.
   app.get('/api/jobs', async (req) => {
     const me = currentUser(req);
     const q = req.query as { rep?: string; storm?: string; source?: string };
@@ -32,6 +32,7 @@ export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
       .all();
     return rows
       .filter(({ contact }) => {
+        if (me.role === 'rep' && contact.assignedRepId !== me.id) return false;
         if (q.rep && String(contact.assignedRepId) !== q.rep) return false;
         if (q.storm && (contact.stormTag ?? '') !== q.storm) return false;
         if (q.source && contact.leadSource !== q.source) return false;

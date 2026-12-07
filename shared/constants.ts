@@ -137,11 +137,12 @@ export const BUILT_STAGES: readonly Stage[] = ['build_complete', 'completion_doc
 /** Jobs that ended without a build (denied claims included): shown grey on the jobs map. */
 export const CLOSED_STAGES: readonly Stage[] = ['closed_no_damage', 'denied', 'closed_lost'];
 
-export type MapStatus = 'built' | 'open' | 'closed';
-/** One marker per house: green if any job there reached Build complete, else blue if any is still open, else grey. */
+export type MapStatus = 'built' | 'open' | 'warm' | 'closed';
+/** One marker per house: green if any job there reached Build complete, else blue if any is in progress, else orange for a warm lead (Follow up soon), else grey. */
 export function mapStatus(stages: readonly string[]): MapStatus {
   if (stages.some((s) => (BUILT_STAGES as readonly string[]).includes(s))) return 'built';
-  if (stages.some((s) => !(CLOSED_STAGES as readonly string[]).includes(s))) return 'open';
+  if (stages.some((s) => s !== 'follow_up_soon' && !(CLOSED_STAGES as readonly string[]).includes(s))) return 'open';
+  if (stages.includes('follow_up_soon')) return 'warm';
   return 'closed';
 }
 

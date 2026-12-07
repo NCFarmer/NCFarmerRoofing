@@ -287,6 +287,7 @@ test.describe('jobs map', () => {
     await make('Scheduled', 'job_scheduled', true);
     await make('Denied', 'denied', true);
     await make('Lostjob', 'closed_lost', true);
+    await make('Warmlead', 'follow_up_soon', true);
     const typed = await make('Typedonly', null, false); // no saved location: looked up on the map
 
     // Crew see the map too.
@@ -302,7 +303,13 @@ test.describe('jobs map', () => {
     await expect.poll(() => colorOf('Typedonly Mapper')).toBe('#2563eb');
     for (const name of ['Builtcomplete', 'Docssent', 'Deprec', 'Paidfull']) expect(await colorOf(`${name} Mapper`)).toBe('#16a34a');
     expect(await colorOf('Scheduled Mapper')).toBe('#2563eb');
-    for (const name of ['Denied', 'Lostjob']) expect(await colorOf(`${name} Mapper`)).toBe('#94a3b8');
+    expect(await colorOf('Warmlead Mapper')).toBe('#f97316');
+    await expect(page.getByTestId('legend-warm')).toContainText('Warm lead');
+    // Denied and lost houses are left off until Show closed is ticked.
+    for (const name of ['Denied', 'Lostjob']) expect(await colorOf(`${name} Mapper`)).toBeUndefined();
+    await expect(page.getByTestId('map-house').filter({ hasText: 'Lostjob Mapper' })).toHaveCount(0);
+    await page.getByLabel(/Show closed/).check();
+    for (const name of ['Denied', 'Lostjob']) await expect.poll(() => colorOf(`${name} Mapper`)).toBe('#94a3b8');
 
     // The looked-up location was saved for next time.
     await expect
@@ -322,6 +329,7 @@ test.describe('jobs map', () => {
 
     // Picking a house in the list selects it too, and Close hides the panel.
     await page.goBack();
+    await page.getByLabel(/Show closed/).check();
     await page.getByTestId('map-house').filter({ hasText: 'Lostjob Mapper' }).click();
     await expect(panel).toContainText('Closed: lost');
     await page.getByTestId('map-house').filter({ hasText: 'Denied Mapper' }).click();

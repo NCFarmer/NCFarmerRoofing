@@ -53,6 +53,15 @@ describe('deposit date', () => {
     expect((await t3.as(OWNER).get('/api/revenue?period=all')).json.company.totalCents).toBe(0);
     expect((await t3.as(OWNER).post(`/api/jobs/${c.jobId}/stage`, { stage: 'job_scheduled' })).json.soldAt).toBe(today());
     expect((await t3.as(OWNER).get('/api/revenue?period=all')).json.company).toMatchObject({ totalCents: 1200000, jobs: 1 });
+    // Everyone is told who leads the current quarter (the name only); a tie names both.
+    const q = Math.floor(new Date().getMonth() / 3) + 1;
+    expect((await t3.as(OWNER).get('/api/revenue')).json).toMatchObject({ leaders: ['Paxton Merriss'], leadingQuarter: `Q${q} ${new Date().getFullYear()}` });
+    const other = (await t3.as(OWNER).post('/api/users', { name: 'Rita Rep', role: 'rep' })).json.id;
+    expect((await t3.as(other).get('/api/revenue?period=all')).json).toMatchObject({ leaders: ['Paxton Merriss'], company: null });
+    const c2 = (await t3.as(OWNER).post('/api/contacts', contactBody({ assignedRepId: other }))).json;
+    await t3.as(OWNER).put(`/api/jobs/${c2.jobId}`, { totalValue: '12000', soldAt: today() });
+    expect((await t3.as(REP).get('/api/revenue')).json.leaders).toEqual(['Paxton Merriss', 'Rita Rep']);
+    await t3.as(OWNER).put(`/api/jobs/${c2.jobId}`, { totalValue: '1' });
     // Counted in the quarter of the deposit date, not of the day it is paid off.
     expect((await t3.as(OWNER).put(`/api/jobs/${c.jobId}`, { soldAt: '2026-03-30' })).json.soldAt).toBe('2026-03-30');
     const paid = (await t3.as(OWNER).post(`/api/jobs/${c.jobId}/stage`, { stage: 'paid_in_full' })).json;
@@ -61,7 +70,7 @@ describe('deposit date', () => {
     expect((await t3.as(OWNER).get('/api/revenue?period=quarter&year=2026&quarter=2')).json.company.totalCents).toBe(0);
     // A job that ends up lost or denied stops counting.
     await t3.as(OWNER).post(`/api/jobs/${c.jobId}/stage`, { stage: 'closed_lost' });
-    expect((await t3.as(OWNER).get('/api/revenue?period=all')).json.company.totalCents).toBe(0);
+    expect((await t3.as(OWNER).get('/api/revenue?period=all')).json.company.totalCents).toBe(100);
     expect((await t3.as(OWNER).put(`/api/jobs/${c.jobId}`, { soldAt: 'soon' })).status).toBe(400);
     await t3.close();
   });

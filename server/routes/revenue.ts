@@ -59,7 +59,27 @@ export function revenueRoutes(app: FastifyInstance, { db }: Ctx) {
       return { insuranceCents: insurance, retailCents: retail, totalCents: insurance + retail, jobs: list.length };
     };
 
+    // Who has the most revenue in the current calendar quarter. Everyone sees the name (never the amount).
+    const nowDate = new Date();
+    const cq = Math.floor(nowDate.getMonth() / 3) + 1;
+    const cy = nowDate.getFullYear();
+    const cFrom = `${cy}-${pad((cq - 1) * 3 + 1)}-01`;
+    const cTo = cq === 4 ? `${cy + 1}-01-01` : `${cy}-${pad(cq * 3 + 1)}-01`;
+    const totals = new Map<number, number>();
+    for (const r of db
+      .select({ repId: contacts.assignedRepId, cents: jobs.totalValueCents })
+      .from(jobs)
+      .innerJoin(properties, eq(jobs.propertyId, properties.id))
+      .innerJoin(contacts, eq(properties.contactId, contacts.id))
+      .where(and(isNotNull(jobs.soldAt), notInArray(jobs.stage, [...SIDE_STAGES]), gte(jobs.soldAt, cFrom), lt(jobs.soldAt, cTo)))
+      .all())
+      totals.set(r.repId, (totals.get(r.repId) ?? 0) + (r.cents ?? 0));
+    const best = Math.max(0, ...totals.values());
+    const leaders = best > 0 ? people.filter((u) => totals.get(u.id) === best).map((u) => u.name) : [];
+
     return {
+      leadingQuarter: `Q${cq} ${cy}`,
+      leaders,
       year,
       period,
       quarter: period === 'quarter' ? quarter : null,
