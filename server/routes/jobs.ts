@@ -10,6 +10,7 @@ import { formatAddress, loadJob } from '../lib/access';
 import { moveStage, today } from '../lib/jobs';
 import { userNames } from '../lib/contacts';
 import { isStage } from './contacts';
+import { SOLD_STAGES } from '../../shared/constants';
 
 const DATE_FIELDS = ['inspectionDate', 'dateOfLoss', 'adjusterMeetingDate', 'buildDate'] as const;
 const TEXT_FIELDS = ['insuranceCompany', 'claimNumber', 'adjusterName', 'adjusterPhone'] as const;
@@ -145,6 +146,17 @@ export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
     const paidAt = 'paidAt' in patch ? patch.paidAt : job.paidAt;
     if (!paid) patch.paidAt = null;
     else if (!paidAt) patch.paidAt = today();
+    if ('soldAt' in b) {
+      const v = b.soldAt;
+      if (v === null || v === '') patch.soldAt = null;
+      else if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))) patch.soldAt = v;
+      else throw badRequest('Invalid deposit date');
+    }
+    // A job ticked Paid in full with no deposit date counts on its paid date.
+    if (paid && !('soldAt' in patch ? patch.soldAt : job.soldAt)) patch.soldAt = patch.paidAt ?? paidAt ?? today();
+    // Unticking Paid in full on a job that never reached Job scheduled takes back the date that tick filled in.
+    const soldNow = 'soldAt' in patch ? patch.soldAt : job.soldAt;
+    if (!paid && job.paidInFull && soldNow === job.soldAt && !(SOLD_STAGES as readonly string[]).includes(job.stage)) patch.soldAt = null;
     if ('crewUserIds' in b) {
       const ids = Array.isArray(b.crewUserIds) ? b.crewUserIds.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
       patch.crewUserIds = JSON.stringify([...new Set(ids)]);

@@ -2,7 +2,7 @@ import { test, expect, OWNER, REP, uid, openDetails } from './fixtures';
 
 const year = new Date().getFullYear();
 
-test('[R52] Job page › Job type, Total job value and Paid date save; Paid in full fills today', async ({ page, signIn, api }) => {
+test('[R52] Job page › Job type, Total job value, Deposit date and Paid date save; Paid in full fills today', async ({ page, signIn, api }) => {
   const storm = `Value-${uid()}`;
   const c = await api.contact({ stormTag: storm });
   await signIn(OWNER);
@@ -20,9 +20,10 @@ test('[R52] Job page › Job type, Total job value and Paid date save; Paid in f
   });
   await expect(form.getByLabel('Paid date')).toHaveValue(today);
   await form.getByLabel('Paid date').fill(`${year}-02-14`);
+  await form.getByLabel('Deposit date').fill(`${year}-01-20`);
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form.getByTestId('save-state')).toHaveText('Saved');
-  expect(await api.job(c.jobId)).toMatchObject({ jobType: 'retail', totalValueCents: 1450000, paidInFull: true, paidAt: `${year}-02-14` });
+  expect(await api.job(c.jobId)).toMatchObject({ jobType: 'retail', totalValueCents: 1450000, paidInFull: true, paidAt: `${year}-02-14`, soldAt: `${year}-01-20` });
   // Shown on the job header, the board card and the contact page.
   await expect(page.getByTestId('job-value')).toContainText('Retail');
   await expect(page.getByTestId('job-value')).toContainText('$14,500');
@@ -64,7 +65,7 @@ test('[R53] Revenue › wheels per rep and company total, insurance and retail, 
   await expect(wheel.getByTestId('legend-insurance')).toContainText('$24,000');
   await expect(wheel.getByTestId('legend-insurance')).toContainText('75%');
   await expect(wheel.getByTestId('legend-retail')).toContainText('$8,000');
-  await expect(wheel).toContainText('3 paid jobs');
+  await expect(wheel).toContainText('3 jobs');
   // Two coloured parts, blue and orange.
   await expect(wheel.locator('[data-part="insurance"]')).toHaveAttribute('stroke', '#257de0');
   await expect(wheel.locator('[data-part="retail"]')).toHaveAttribute('stroke', '#f47230');

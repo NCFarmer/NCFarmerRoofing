@@ -119,7 +119,7 @@ export function RevenueWheel({ title, data, size = 200, testId }: { title: strin
         ))}
         <li className="mt-1 flex justify-between border-t border-slate-200 px-1.5 pt-1 text-xs text-slate-500">
           <span>
-            {data.jobs} paid job{data.jobs === 1 ? '' : 's'}
+            {data.jobs} job{data.jobs === 1 ? '' : 's'}
           </span>
           <span>{fmtMoney(total)}</span>
         </li>

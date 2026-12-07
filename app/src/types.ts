@@ -135,6 +135,7 @@ export interface JobDetail {
   jobType: 'insurance' | 'retail';
   totalValueCents: number | null;
   paidAt: string | null;
+  soldAt: string | null;
   contactJobCount: number;
   property: { id: number; street: string; city: string; state: string; zip: string; address: string };
   contact: { id: number; firstName: string; lastName: string; phone: string; email: string | null; assignedRepId: number; assignedRepName: string; archived: boolean };

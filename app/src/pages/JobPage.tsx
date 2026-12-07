@@ -19,6 +19,7 @@ type InsuranceForm = {
   jobType: string;
   totalValue: string;
   paidAt: string;
+  soldAt: string;
   inspectionDate: string;
   insuranceCompany: string;
   claimNumber: string;
@@ -49,6 +50,7 @@ function formFrom(j: JobDetail): InsuranceForm {
     jobType: j.jobType,
     totalValue: j.totalValueCents === null ? '' : String(j.totalValueCents / 100),
     paidAt: j.paidAt ?? '',
+    soldAt: j.soldAt ?? '',
     inspectionDate: toLocalInput(j.inspectionDate),
     insuranceCompany: j.insuranceCompany ?? '',
     claimNumber: j.claimNumber ?? '',
@@ -201,7 +203,7 @@ function InsuranceSection({ job }: { job: JobDetail }) {
               </select>
             )}
           </Field>
-          <Field label="Total job value ($)" hint="Counts toward YTD revenue once the job is paid in full.">
+          <Field label="Total job value ($)" hint="Counts toward revenue on the deposit date.">
             {(id) => (
               <input
                 id={id}
@@ -217,6 +219,10 @@ function InsuranceSection({ job }: { job: JobDetail }) {
               />
             )}
           </Field>
+          <div>
+            {text('soldAt', 'Deposit date', 'date')}
+            <p className="mt-1 text-xs text-slate-500">Filled in when the job reaches Job scheduled. The job value counts toward revenue in this date's quarter.</p>
+          </div>
           {text('inspectionDate', 'Inspection date', 'datetime-local')}
           {text('insuranceCompany', 'Insurance company')}
           {text('claimNumber', 'Claim number')}

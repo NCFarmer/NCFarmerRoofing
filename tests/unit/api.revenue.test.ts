@@ -26,11 +26,12 @@ describe('job value fields', () => {
     const res = await t.as(OWNER).put(`/api/jobs/${c.jobId}`, { jobType: 'retail', totalValue: '$14,500.50' });
     expect(res.json).toMatchObject({ jobType: 'retail', totalValueCents: 1450050, paidAt: null });
     const paid = await t.as(OWNER).put(`/api/jobs/${c.jobId}`, { paidInFull: true });
-    expect(paid.json.paidAt).toBe(today());
+    expect(paid.json).toMatchObject({ paidAt: today(), soldAt: today() });
     const dated = await t.as(OWNER).put(`/api/jobs/${c.jobId}`, { paidAt: '2026-03-02' });
     expect(dated.json.paidAt).toBe('2026-03-02');
     const unpaid = await t.as(OWNER).put(`/api/jobs/${c.jobId}`, { paidInFull: false });
     expect(unpaid.json).toMatchObject({ paidInFull: false, paidAt: null });
+    expect(unpaid.json.soldAt).toBeNull(); // the deposit date that tick filled in goes too
     expect((await t.as(OWNER).put(`/api/jobs/${c.jobId}`, { totalValue: 'lots' })).status).toBe(400);
     expect((await t.as(OWNER).put(`/api/jobs/${c.jobId}`, { jobType: 'cash' })).status).toBe(400);
   });
@@ -40,6 +41,29 @@ describe('job value fields', () => {
     const c = (await t.as(OWNER).post('/api/contacts', contactBody({ assignedRepId: OWNER }))).json;
     const res = await t.as(OWNER).post(`/api/jobs/${c.jobId}/stage`, { stage: 'paid_in_full' });
     expect(res.json).toMatchObject({ stage: 'paid_in_full', paidInFull: true, paidAt: today() });
+  });
+});
+
+describe('deposit date', () => {
+  it('is set when a job first reaches Job scheduled, kept afterwards, and can be typed in', async () => {
+    const t3 = await makeApp();
+    const c = (await t3.as(OWNER).post('/api/contacts', contactBody({ assignedRepId: REP }))).json;
+    await t3.as(OWNER).put(`/api/jobs/${c.jobId}`, { totalValue: '12000' });
+    expect((await t3.as(OWNER).post(`/api/jobs/${c.jobId}/stage`, { stage: 'acv_received' })).json.soldAt).toBeNull();
+    expect((await t3.as(OWNER).get('/api/revenue?period=all')).json.company.totalCents).toBe(0);
+    expect((await t3.as(OWNER).post(`/api/jobs/${c.jobId}/stage`, { stage: 'job_scheduled' })).json.soldAt).toBe(today());
+    expect((await t3.as(OWNER).get('/api/revenue?period=all')).json.company).toMatchObject({ totalCents: 1200000, jobs: 1 });
+    // Counted in the quarter of the deposit date, not of the day it is paid off.
+    expect((await t3.as(OWNER).put(`/api/jobs/${c.jobId}`, { soldAt: '2026-03-30' })).json.soldAt).toBe('2026-03-30');
+    const paid = (await t3.as(OWNER).post(`/api/jobs/${c.jobId}/stage`, { stage: 'paid_in_full' })).json;
+    expect(paid).toMatchObject({ soldAt: '2026-03-30', paidAt: today() });
+    expect((await t3.as(OWNER).get('/api/revenue?period=quarter&year=2026&quarter=1')).json.company.totalCents).toBe(1200000);
+    expect((await t3.as(OWNER).get('/api/revenue?period=quarter&year=2026&quarter=2')).json.company.totalCents).toBe(0);
+    // A job that ends up lost or denied stops counting.
+    await t3.as(OWNER).post(`/api/jobs/${c.jobId}/stage`, { stage: 'closed_lost' });
+    expect((await t3.as(OWNER).get('/api/revenue?period=all')).json.company.totalCents).toBe(0);
+    expect((await t3.as(OWNER).put(`/api/jobs/${c.jobId}`, { soldAt: 'soon' })).status).toBe(400);
+    await t3.close();
   });
 });
 

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { DB } from '../db';
 import { jobs, stageChanges, type Job } from '../db/schema';
-import type { Stage } from '../../shared/constants';
+import { SOLD_STAGES, type Stage } from '../../shared/constants';
 
 type Tx = Pick<DB, 'insert' | 'update' | 'select'>;
 
@@ -25,6 +25,8 @@ export function today(now = new Date()) {
 export function moveStage(db: DB, job: Job, toStage: Stage, userId: number, extra: Partial<Job> = {}): Job {
   // Reaching "Paid in full / Closed" ticks the Paid in full box, so the job counts toward revenue.
   if (toStage === 'paid_in_full' && !job.paidInFull) extra = { ...extra, paidInFull: true, paidAt: job.paidAt ?? today() };
+  // Reaching Job scheduled (or anything after it) dates the sale, unless a deposit date is already there.
+  if ((SOLD_STAGES as readonly string[]).includes(toStage) && !job.soldAt && !extra.soldAt) extra = { ...extra, soldAt: today() };
   return db.transaction((tx) => {
     if (job.stage === toStage) {
       if (Object.keys(extra).length === 0) return job;

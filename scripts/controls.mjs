@@ -74,7 +74,7 @@ export const CONTROLS = [
   ['A18', 'Job page', 'Insurance and job details (fold / unfold)', 'Folded on phones with a summary; open on desktop', ['R24']],
   ['A19', 'Files tab', 'Rename: Save / Cancel; Delete: Cancel', 'Confirm or back out', ['R44']],
   // Added 2026-12-02.
-  ['R52', 'Job page', 'Job type, Total job value, Paid date', 'Saved with the job; Paid in full fills in today; shown on the job, board card and contact page', ['R52']],
+  ['R52', 'Job page', 'Job type, Total job value, Deposit date, Paid date', 'Saved with the job; the value counts toward revenue on the deposit date (filled in at Job scheduled); Paid in full fills in today; shown on the job, board card and contact page', ['R52']],
   ['R53', 'Revenue', 'Revenue nav item, Year to date / Quarterly / All time, Year and Quarter pickers, wheel hover', 'YTD revenue wheels: insurance (blue) and retail (orange) with the total in the middle; owners see every rep and the company, everyone else their own', ['R53']],
   ['R54', 'Job page', 'Delete this job (with confirm)', 'Removes an extra job with its photos and files; the only job cannot be deleted', ['R54']],
   // Added 2026-12-03.

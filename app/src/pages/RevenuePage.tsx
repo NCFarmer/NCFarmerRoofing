@@ -67,7 +67,7 @@ export function RevenuePage() {
         </div>
       </div>
       <p className="text-sm text-slate-500">
-        Total job value of jobs marked <strong>Paid in full</strong>, by paid date: <span data-testid="revenue-range">{range}</span>. Each job counts for the rep assigned to the homeowner.
+        Total job value of jobs with a <strong>deposit date</strong> (set when a job reaches Job scheduled), counted on that date: <span data-testid="revenue-range">{range}</span>. Each job counts for the rep assigned to the homeowner.
       </p>
 
       {q.isLoading && <Spinner />}
@@ -76,7 +76,7 @@ export function RevenuePage() {
         <>
           {q.data.missingValue > 0 && (
             <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-              {q.data.missingValue} paid job{q.data.missingValue === 1 ? ' has' : 's have'} no total job value entered, so {q.data.missingValue === 1 ? "it isn't" : "they aren't"} in these
+              {q.data.missingValue} sold job{q.data.missingValue === 1 ? ' has' : 's have'} no total job value entered, so {q.data.missingValue === 1 ? "it isn't" : "they aren't"} in these
               totals. Add the value on the job page.
             </p>
           )}

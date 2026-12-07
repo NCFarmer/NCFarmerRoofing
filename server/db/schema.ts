@@ -107,10 +107,12 @@ export const jobs = sqliteTable(
     acvReceived: integer('acv_received', { mode: 'boolean' }).notNull().default(false),
     depreciationReceived: integer('depreciation_received', { mode: 'boolean' }).notNull().default(false),
     paidInFull: integer('paid_in_full', { mode: 'boolean' }).notNull().default(false),
-    // Revenue: a job counts toward YTD revenue in the year of paidAt once it is paid in full.
+    // Revenue: a job's value counts on soldAt (see below). paidAt is only the day it was paid off.
     jobType: text('job_type', { enum: ['insurance', 'retail'] }).notNull().default('insurance'),
     totalValueCents: integer('total_value_cents'),
     paidAt: text('paid_at'),
+    // The day the deposit came in / the job was scheduled (YYYY-MM-DD): the job's value counts toward revenue on this date.
+    soldAt: text('sold_at'),
   },
   (t) => [index('jobs_property').on(t.propertyId), index('jobs_stage').on(t.stage)],
 );

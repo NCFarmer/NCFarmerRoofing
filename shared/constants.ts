@@ -131,6 +131,8 @@ export type JobType = (typeof JOB_TYPES)[number];
 export const JOB_TYPE_LABELS: Record<JobType, string> = { insurance: 'Insurance', retail: 'Retail' };
 
 /** Stages from Build complete onward: shown green on the jobs map. */
+/** Reaching one of these means the deposit is in and the job is sold: its value starts counting toward revenue. */
+export const SOLD_STAGES: readonly Stage[] = ['job_scheduled', 'build_complete', 'completion_docs_sent', 'depreciation_received', 'paid_in_full'];
 export const BUILT_STAGES: readonly Stage[] = ['build_complete', 'completion_docs_sent', 'depreciation_received', 'paid_in_full'];
 /** Jobs that ended without a build (denied claims included): shown grey on the jobs map. */
 export const CLOSED_STAGES: readonly Stage[] = ['closed_no_damage', 'denied', 'closed_lost'];
