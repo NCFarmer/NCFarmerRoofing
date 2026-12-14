@@ -30,7 +30,14 @@ export function contactRoutes(app: FastifyInstance, { db }: Ctx) {
     // Reps see their own leads by default; "All contacts" (scope=all) shows everyone.
     const mineOnly = me.role === 'rep' && q.scope !== 'all';
 
-    const rows = db.select().from(contacts).where(eq(contacts.archived, showArchived)).orderBy(desc(contacts.updatedAt)).all();
+    const searching = !!(q.q ?? '').trim();
+    // A search also finds archived contacts (after the active ones, marked Archived), so an old
+    // homeowner can be found by name without knowing they were archived.
+    const rows = (
+      searching && !showArchived
+        ? db.select().from(contacts).orderBy(desc(contacts.updatedAt)).all()
+        : db.select().from(contacts).where(eq(contacts.archived, showArchived)).orderBy(desc(contacts.updatedAt)).all()
+    ).sort((a, b) => Number(a.archived) - Number(b.archived));
     const ids = rows.map((r) => r.id);
     const props = ids.length ? db.select().from(properties).where(inArray(properties.contactId, ids)).orderBy(asc(properties.id)).all() : [];
     const propIds = props.map((p) => p.id);

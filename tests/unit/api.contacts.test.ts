@@ -87,6 +87,11 @@ describe('contacts API', () => {
     expect((await t.as(OWNER).get('/api/contacts')).json.some((x: { id: number }) => x.id === c.json.id)).toBe(false);
     expect((await t.as(OWNER).get('/api/jobs')).json.some((j: { contactId: number }) => j.contactId === c.json.id)).toBe(false);
     expect((await t.as(OWNER).get('/api/contacts?archived=1')).json.some((x: { id: number }) => x.id === c.json.id)).toBe(true);
+    // Searching by name still finds it (marked archived), after the active matches.
+    const active = await t.as(OWNER).post('/api/contacts', contactBody({ firstName: 'Edited' }));
+    const found = (await t.as(OWNER).get('/api/contacts?q=Edited')).json as { id: number; archived: boolean }[];
+    expect(found.find((x) => x.id === c.json.id)).toMatchObject({ archived: true });
+    expect(found.findIndex((x) => x.id === active.json.id)).toBeLessThan(found.findIndex((x) => x.id === c.json.id));
     await t.as(OWNER).post(`/api/contacts/${c.json.id}/restore`);
     expect((await t.as(OWNER).get('/api/contacts')).json.some((x: { id: number }) => x.id === c.json.id)).toBe(true);
   });
