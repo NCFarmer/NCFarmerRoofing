@@ -149,6 +149,23 @@ test('[R06] Board › Card tap opens the job page', async ({ page, signIn, api }
   await expect(page.getByRole('heading', { name: j.name })).toBeVisible();
 });
 
+test('[R06] Board › Back from a job returns to the same stage, not the first column', async ({ page, signIn, api }) => {
+  const j = await isolatedJob(api);
+  await api.json('post', `/api/jobs/${j.jobId}/stage`, { stage: 'depreciation_received' });
+  await signIn(OWNER);
+  await page.goto(`/?storm=${encodeURIComponent(j.storm)}`);
+  const cols = page.getByTestId('board-columns');
+  await card(page, j.name).evaluate((el) => el.scrollIntoView({ inline: 'start', block: 'nearest' }));
+  await page.waitForTimeout(300); // let scroll-snap settle
+  const before = await cols.evaluate((el) => el.scrollLeft);
+  expect(before).toBeGreaterThan(0);
+  await card(page, j.name).click();
+  await expect(page).toHaveURL(new RegExp(`/jobs/${j.jobId}`));
+  await page.getByTestId('back-button').click();
+  await expect(card(page, j.name)).toBeInViewport();
+  expect(Math.abs((await cols.evaluate((el) => el.scrollLeft)) - before)).toBeLessThan(5);
+});
+
 test('[R07] Board › + New lead opens the new contact form', async ({ page, signIn }) => {
   await signIn(OWNER);
   await page.goto('/');

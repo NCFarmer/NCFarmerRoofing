@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -25,6 +25,18 @@ import { daysLabel, fmtMoney } from '../format';
 import { StageSelect } from '../components/StageSelect';
 import { Badge, Button, ErrorBox, Segmented, Spinner, cx, inputNarrow } from '../components/ui';
 import { useUpdateParams } from '../useUpdateParams';
+
+// Where the board was scrolled to (which stage column, and how far down), kept for this browser tab so that
+// opening a job and coming Back lands on the same stage instead of the first column.
+const SCROLL_KEY = 'board-scroll';
+type SavedScroll = { left: number; top: number };
+function readScroll(): SavedScroll | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(SCROLL_KEY) ?? 'null') as SavedScroll | null;
+  } catch {
+    return null;
+  }
+}
 
 const collision: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
@@ -124,6 +136,27 @@ export function BoardPage() {
   const move = useMoveStage();
   const [activeJob, setActiveJob] = useState<BoardJob | null>(null);
   const justDragged = useRef(0);
+  const columnsRef = useRef<HTMLDivElement>(null);
+  const restored = useRef(false);
+
+  const saveScroll = () => {
+    if (!restored.current) return;
+    const left = columnsRef.current?.scrollLeft ?? readScroll()?.left ?? 0;
+    sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ left, top: window.scrollY }));
+  };
+  // Put the board back where it was once the cards are on screen.
+  useLayoutEffect(() => {
+    if (restored.current || !jobs.data) return;
+    restored.current = true;
+    const saved = readScroll();
+    if (!saved) return;
+    if (columnsRef.current) columnsRef.current.scrollLeft = saved.left;
+    window.scrollTo(0, saved.top);
+  }, [jobs.data]);
+  useEffect(() => {
+    window.addEventListener('scroll', saveScroll, { passive: true });
+    return () => window.removeEventListener('scroll', saveScroll);
+  });
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -219,6 +252,8 @@ export function BoardPage() {
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveJob(null)}>
           <div
             data-testid="board-columns"
+            ref={columnsRef}
+            onScroll={saveScroll}
             className={cx('scrollbar-thin flex gap-3 overflow-x-auto px-4 pb-4', !activeJob && 'snap-x snap-mandatory scroll-px-4')}
           >
             {STAGES.map((s) => (
