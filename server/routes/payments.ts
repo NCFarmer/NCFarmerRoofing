@@ -238,7 +238,7 @@ export function paymentRoutes(app: FastifyInstance, ctx: Ctx) {
       session = await stripe.checkout.sessions.create({
         mode: 'payment',
         // Bank transfer only (the default) keeps Stripe's fee to $5 at most; otherwise the methods turned on in Stripe.
-        ...(stripeSettings(db).methods === 'bank' ? { payment_method_types: ['us_bank_account' as const] } : {}),
+        ...(stripeSettings(db).methods === 'bank' ? { allowed_payment_method_types: ['us_bank_account' as const] } : {}),
         line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: due, product_data: { name: description } } }],
         customer_email: contact.email || undefined,
         client_reference_id: String(inv.id),
