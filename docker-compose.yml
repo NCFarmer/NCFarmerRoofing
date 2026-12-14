@@ -11,6 +11,8 @@ services:
     restart: unless-stopped
     environment:
       DATA_DIR: /data
+      # The site's address; phone notifications are signed with it (Apple rejects "localhost").
+      DOMAIN: ${DOMAIN:-localhost}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
       MS_TENANT_ID: ${MS_TENANT_ID:-}
