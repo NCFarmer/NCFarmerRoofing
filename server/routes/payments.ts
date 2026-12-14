@@ -10,7 +10,7 @@ import { loadJob } from '../lib/access';
 import { money } from '../lib/invoicePdf';
 import { pushTo } from '../lib/push';
 import { WEBHOOK_EVENTS, WEBHOOK_PATH, saveStripeSettings, stripeClient, stripeFactory, stripeSettings, verifyWebhook } from '../lib/stripe';
-import { companyInfo } from './settings';
+import { companyInfo, setSetting } from './settings';
 import { siteOrigin } from './email';
 import { totals } from './invoices';
 
@@ -147,7 +147,7 @@ export function paymentRoutes(app: FastifyInstance, ctx: Ctx) {
   // ---- Settings → Payments (owners) ----
   const status = () => {
     const s = stripeSettings(db);
-    return { connected: !!s.secretKey, live: s.live, accountName: s.accountName, keyEnd: s.secretKey ? s.secretKey.slice(-4) : null, connectedAt: s.connectedAt, webhook: !!s.webhookSecret };
+    return { connected: !!s.secretKey, live: s.live, accountName: s.accountName, keyEnd: s.secretKey ? s.secretKey.slice(-4) : null, connectedAt: s.connectedAt, webhook: !!s.webhookSecret, methods: s.methods };
   };
 
   app.get('/api/settings/payments', async (req) => {
@@ -191,6 +191,14 @@ export function paymentRoutes(app: FastifyInstance, ctx: Ctx) {
     return status();
   });
 
+  app.put('/api/settings/payments/methods', async (req) => {
+    requireRole(req, 'owner');
+    const m = (req.body as { methods?: unknown })?.methods;
+    if (m !== 'bank' && m !== 'bank_card') throw badRequest('Choose bank transfer only, or bank transfer and cards.');
+    setSetting(db, 'stripeMethods', m);
+    return status();
+  });
+
   app.delete('/api/settings/payments', async (req) => {
     requireRole(req, 'owner');
     const s = stripeSettings(db);
@@ -229,6 +237,8 @@ export function paymentRoutes(app: FastifyInstance, ctx: Ctx) {
     try {
       session = await stripe.checkout.sessions.create({
         mode: 'payment',
+        // Bank transfer only (the default) keeps Stripe's fee to $5 at most; otherwise the methods turned on in Stripe.
+        ...(stripeSettings(db).methods === 'bank' ? { payment_method_types: ['us_bank_account' as const] } : {}),
         line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: due, product_data: { name: description } } }],
         customer_email: contact.email || undefined,
         client_reference_id: String(inv.id),

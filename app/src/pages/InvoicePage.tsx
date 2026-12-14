@@ -273,7 +273,7 @@ function OnlinePayment({ invoice }: { invoice: Invoice }) {
       {link && (
         <>
           <p className="text-sm text-slate-600">
-            The homeowner can pay the {fmtMoney(invoice.amountDueCents)} due by card or bank transfer. The link is in the invoice email; you can also text it.
+            The homeowner can pay the {fmtMoney(invoice.amountDueCents)} due {invoice.payMethods === 'bank' ? 'by bank transfer' : 'by card or bank transfer'}. The link is in the invoice email; you can also text it.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button small variant="primary" onClick={() => void copy()}>

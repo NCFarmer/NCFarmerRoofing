@@ -96,6 +96,7 @@ interface PaymentStatus {
   keyEnd: string | null;
   connectedAt: string | null;
   webhook: boolean;
+  methods: 'bank' | 'bank_card';
 }
 
 /** Stripe for "Pay now" on invoices. The key is checked and kept on the server; it never comes back to the browser. */
@@ -134,12 +135,21 @@ function PaymentsSection() {
     }
   };
 
+  const setMethods = async (methods: 'bank' | 'bank_card') => {
+    try {
+      qc.setQueryData(['payment-settings'], await api.put<PaymentStatus>('/api/settings/payments/methods', { methods }));
+      toast(methods === 'bank' ? 'Homeowners can now pay by bank transfer only.' : 'Homeowners can now pay by card or bank transfer.');
+    } catch (err) {
+      toast(errorText(err), 'error');
+    }
+  };
+
   const s = status.data;
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Online payments">
       <h2 className="mb-1 text-base font-semibold">Online payments (Stripe)</h2>
       <p className="mb-3 text-sm text-slate-500">
-        Adds a Pay now link to invoices: homeowners pay by card or bank transfer on Stripe's secure page, the money goes to your bank account, and the invoice is marked paid by itself.
+        Adds a Pay now link to invoices: homeowners pay on Stripe's secure page, the money goes to your bank account, and the invoice is marked paid by itself.
       </p>
       {status.isLoading && <Spinner />}
       {s?.connected && (
@@ -152,6 +162,23 @@ function PaymentsSection() {
             Disconnect
           </Button>
         </div>
+      )}
+      {s?.connected && (
+        <fieldset className="mb-3 flex flex-col gap-1.5 text-sm" aria-label="Homeowners can pay by">
+          <legend className="mb-1 font-medium">Homeowners can pay by</legend>
+          <label className="flex items-start gap-2">
+            <input type="radio" name="pay-methods" className="mt-1" checked={s.methods === 'bank'} onChange={() => void setMethods('bank')} />
+            <span>
+              Bank transfer only <span className="text-slate-500">(Stripe fee 0.8%, $5 at most per payment)</span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input type="radio" name="pay-methods" className="mt-1" checked={s.methods === 'bank_card'} onChange={() => void setMethods('bank_card')} />
+            <span>
+              Bank transfer or card <span className="text-slate-500">(cards cost 2.9% + 30¢)</span>
+            </span>
+          </label>
+        </fieldset>
       )}
       <form onSubmit={connect} className="flex flex-col gap-2">
         <Field label={s?.connected ? 'Replace with a different key' : 'Stripe secret key'}>

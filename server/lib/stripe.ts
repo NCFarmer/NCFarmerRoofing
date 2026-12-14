@@ -44,8 +44,13 @@ export function stripeSettings(db: DB) {
     accountName: getSetting(db, 'stripeAccountName') ?? '',
     connectedAt: getSetting(db, 'stripeConnectedAt'),
     live: !!secretKey && /^(sk|rk)_live_/.test(secretKey),
+    /** What homeowners can pay with: bank transfer only (the default; $5 most per payment) or bank transfer and cards. */
+    methods: (getSetting(db, 'stripeMethods') === 'bank_card' ? 'bank_card' : 'bank') as PayMethods,
   };
 }
+
+export type PayMethods = 'bank' | 'bank_card';
+export const payByText = (m: PayMethods) => (m === 'bank' ? 'Pay online by bank transfer' : 'Pay online by card or bank transfer');
 
 export function stripeClient(db: DB): StripeLike | null {
   const key = getSetting(db, 'stripeSecretKey');

@@ -17,7 +17,7 @@ import { logEmail, sendFromCrm, sendFromOutlook, siteOrigin } from './email';
 import { fillTemplate, mergeValues } from '../lib/mergeFields';
 import { INVOICE_ITEMS } from '../../shared/constants';
 import { amountDue, invoicePayments, payPath } from './payments';
-import { stripeSettings } from '../lib/stripe';
+import { payByText, stripeSettings } from '../lib/stripe';
 
 /*
  * Invoices: owners, office, and the rep assigned to the job (the people who can edit the job).
@@ -84,6 +84,7 @@ function serialize(db: DB, inv: Invoice) {
     // Online payment (Stripe): the homeowner's "Pay now" link, shown when Stripe is connected and money is still due.
     amountDueCents: amountDue(inv),
     payPath: stripeSettings(db).secretKey && amountDue(inv) > 0 ? payPath(inv) : null,
+    payMethods: stripeSettings(db).methods,
     payments: invoicePayments(db, inv.id),
   };
 }
@@ -263,7 +264,7 @@ export function invoiceRoutes(app: FastifyInstance, ctx: Ctx) {
       'View or download the invoice (PDF):',
       '{{LINK}}',
       '',
-      ...(payable ? ['Pay online by card or bank transfer:', '{{PAYLINK}}', ''] : []),
+      ...(payable ? [`${payByText(stripeSettings(db).methods)}:`, '{{PAYLINK}}', ''] : []),
       'Thank you for your business!',
       '',
       me.name,
@@ -285,8 +286,9 @@ export function invoiceRoutes(app: FastifyInstance, ctx: Ctx) {
       // Opened in Outlook/Gmail, the PDF can't be attached, so the link is added at the end.
       body = `${attached}\n\nYour invoice (PDF):\n{{LINK}}`;
       if (payable) {
-        attached += '\n\nPay online by card or bank transfer:\n{{PAYLINK}}';
-        body += '\n\nPay online by card or bank transfer:\n{{PAYLINK}}';
+        const line = `\n\n${payByText(stripeSettings(db).methods)}:\n{{PAYLINK}}`;
+        attached += line;
+        body += line;
       }
       templateName = tpl.name;
     }

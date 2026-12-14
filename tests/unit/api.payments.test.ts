@@ -200,9 +200,25 @@ describe('paying an invoice', () => {
   it('the invoice email includes the pay link', async () => {
     const inv = await newInvoice('1200');
     const res = await t.as(OWNER).post(`/api/invoices/${inv.id}/send`, { via: 'gmail', to: 'pam@example.com' });
-    expect(res.json.email.body).toContain('Pay online by card or bank transfer:');
+    expect(res.json.email.body).toContain('Pay online by bank transfer:');
     expect(res.json.email.body).toContain(`/api/public/invoice/`);
     expect(res.json.email.body).toMatch(/\/pay$/m);
+  });
+
+  it('bank transfer only by default; owners can allow cards too', async () => {
+    expect((await t.as(OWNER).get('/api/settings/payments')).json.methods).toBe('bank');
+    let inv = await newInvoice('400');
+    await t.as(null).get(payPathOf(inv));
+    expect(calls.filter((c) => c.what === 'session.create').pop()!.args.payment_method_types).toEqual(['us_bank_account']);
+    expect((await t.as(REP).put('/api/settings/payments/methods', { methods: 'bank_card' })).status).toBe(403);
+    expect((await t.as(OWNER).put('/api/settings/payments/methods', { methods: 'cash' })).status).toBe(400);
+    expect((await t.as(OWNER).put('/api/settings/payments/methods', { methods: 'bank_card' })).json.methods).toBe('bank_card');
+    inv = await newInvoice('400');
+    await t.as(null).get(payPathOf(inv));
+    expect(calls.filter((c) => c.what === 'session.create').pop()!.args.payment_method_types).toBeUndefined(); // whatever is on in Stripe
+    const sent = await t.as(OWNER).post(`/api/invoices/${inv.id}/send`, { via: 'gmail', to: 'pam@example.com' });
+    expect(sent.json.email.body).toContain('Pay online by card or bank transfer:');
+    await t.as(OWNER).put('/api/settings/payments/methods', { methods: 'bank' });
   });
 
   it('disconnecting removes the webhook and the pay links', async () => {
