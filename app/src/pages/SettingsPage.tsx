@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
 import { useSettings } from '../hooks';
 import { UsersAdmin } from '../components/UsersAdmin';
 import { EmailTemplatesAdmin } from '../components/EmailTemplatesAdmin';
-import { Button, Field, Spinner, inputClass, useToast } from '../components/ui';
+import { Badge, Button, ConfirmDialog, Field, Spinner, inputClass, useToast } from '../components/ui';
 
 function CompanySection() {
   const qc = useQueryClient();
@@ -89,6 +89,97 @@ function CompanySection() {
   );
 }
 
+interface PaymentStatus {
+  connected: boolean;
+  live: boolean;
+  accountName: string;
+  keyEnd: string | null;
+  connectedAt: string | null;
+  webhook: boolean;
+}
+
+/** Stripe for "Pay now" on invoices. The key is checked and kept on the server; it never comes back to the browser. */
+function PaymentsSection() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const status = useQuery({ queryKey: ['payment-settings'], queryFn: () => api.get<PaymentStatus>('/api/settings/payments') });
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+
+  const connect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const s = await api.put<PaymentStatus>('/api/settings/payments', { secretKey: key.trim() });
+      qc.setQueryData(['payment-settings'], s);
+      setKey('');
+      toast(s.live ? 'Stripe connected. Homeowners can pay invoices online.' : 'Stripe connected in test mode. Payments are pretend until you use the live key.');
+    } catch (err) {
+      toast(errorText(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const disconnect = async () => {
+    setBusy(true);
+    try {
+      qc.setQueryData(['payment-settings'], await api.del<PaymentStatus>('/api/settings/payments'));
+      setConfirm(false);
+      toast('Stripe disconnected. Pay links stop working.');
+    } catch (err) {
+      toast(errorText(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const s = status.data;
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Online payments">
+      <h2 className="mb-1 text-base font-semibold">Online payments (Stripe)</h2>
+      <p className="mb-3 text-sm text-slate-500">
+        Adds a Pay now link to invoices: homeowners pay by card or bank transfer on Stripe's secure page, the money goes to your bank account, and the invoice is marked paid by itself.
+      </p>
+      {status.isLoading && <Spinner />}
+      {s?.connected && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-testid="stripe-status">
+          <Badge tone={s.live ? 'green' : 'amber'}>{s.live ? 'Connected: live' : 'Connected: test mode'}</Badge>
+          <span>
+            {s.accountName} · key ending {s.keyEnd}
+          </span>
+          <Button small variant="ghost" className="ml-auto text-red-700" onClick={() => setConfirm(true)}>
+            Disconnect
+          </Button>
+        </div>
+      )}
+      <form onSubmit={connect} className="flex flex-col gap-2">
+        <Field label={s?.connected ? 'Replace with a different key' : 'Stripe secret key'}>
+          {(id) => <input id={id} type="password" autoComplete="off" spellCheck={false} className={inputClass} value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk_live_… or sk_test_…" />}
+        </Field>
+        <p className="text-xs text-slate-500">
+          In Stripe: Developers → API keys → Secret key → Reveal, then copy it here. Use the test key (sk_test_) first to try it with Stripe's test cards, then the live key.
+        </p>
+        <div className="flex justify-end">
+          <Button type="submit" variant="primary" disabled={busy || !key.trim()}>
+            {busy ? 'Checking…' : 'Connect'}
+          </Button>
+        </div>
+      </form>
+      {confirm && (
+        <ConfirmDialog
+          title="Disconnect Stripe?"
+          message="Pay links on invoices stop working until a key is connected again. Payments already made are not affected."
+          confirmLabel="Disconnect"
+          busy={busy}
+          onConfirm={() => void disconnect()}
+          onCancel={() => setConfirm(false)}
+        />
+      )}
+    </section>
+  );
+}
+
 export function SettingsPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
@@ -97,6 +188,8 @@ export function SettingsPage() {
       <UsersAdmin />
 
       <CompanySection />
+
+      <PaymentsSection />
 
       <EmailTemplatesAdmin />
 

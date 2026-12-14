@@ -21,6 +21,7 @@ import { revenueRoutes } from './routes/revenue';
 import { mapRoutes } from './routes/map';
 import { noteRoutes } from './routes/notes';
 import { invoiceRoutes } from './routes/invoices';
+import { paymentRoutes } from './routes/payments';
 import { emailRoutes } from './routes/email';
 import { microsoftRoutes } from './routes/microsoft';
 
@@ -82,6 +83,7 @@ export async function buildApp(opts: BuildOptions) {
   mapRoutes(app, ctx);
   noteRoutes(app, ctx);
   invoiceRoutes(app, ctx);
+  paymentRoutes(app, ctx);
   emailRoutes(app, ctx);
   microsoftRoutes(app, ctx);
 

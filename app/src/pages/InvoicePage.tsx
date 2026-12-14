@@ -58,6 +58,7 @@ export function InvoicesTab({ job }: { job: JobDetail }) {
               <span className="text-slate-500">{fmtDate(inv.issuedOn)}</span>
               {inv.sentAt ? <Badge tone="green">Sent {fmtDate(inv.sentAt)}</Badge> : <Badge>Draft</Badge>}
               {inv.finalKind === 'paid' && <Badge tone="green">Paid</Badge>}
+              {inv.payments.some((p) => p.status === 'pending') && <Badge tone="amber">Payment processing</Badge>}
               <span className="ml-auto font-semibold">{fmtMoney(inv.totalCents)}</span>
             </Link>
           </li>
@@ -131,7 +132,7 @@ function SendDialog({ invoice, job, save, onClose, onSent }: { invoice: Invoice;
         return;
       }
       const r = await api.post<{ email: { to: string; subject: string; body: string }; publicPath: string }>(`/api/invoices/${invoice.id}/send`, { via, to, templateId: message || undefined });
-      const body = r.email.body.replace('{{LINK}}', `${window.location.origin}${r.publicPath}`);
+      const body = r.email.body.replace('{{LINK}}', `${window.location.origin}${r.publicPath}`); // the pay link is already filled in
       const url = composeUrl(via as Exclude<EmailVia, 'share'>, r.email.to, r.email.subject, body);
       if (tab) tab.location.href = url;
       else if (opensInTab(via as EmailVia)) {
@@ -250,6 +251,55 @@ function SendDialog({ invoice, job, save, onClose, onSent }: { invoice: Invoice;
         )}
       </div>
     </Modal>
+  );
+}
+
+/** "Pay now" link for the homeowner (when Stripe is connected) and the online payments so far. */
+function OnlinePayment({ invoice }: { invoice: Invoice }) {
+  const toast = useToast();
+  if (!invoice.payPath && !invoice.payments.length) return null;
+  const link = invoice.payPath ? `${window.location.origin}${invoice.payPath}` : null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link!);
+      toast('Pay link copied. Paste it in a text or email to the homeowner.');
+    } catch {
+      window.prompt('Copy this pay link:', link!);
+    }
+  };
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4" aria-label="Online payment">
+      <h2 className="text-base font-semibold">Online payment</h2>
+      {link && (
+        <>
+          <p className="text-sm text-slate-600">
+            The homeowner can pay the {fmtMoney(invoice.amountDueCents)} due by card or bank transfer. The link is in the invoice email; you can also text it.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button small variant="primary" onClick={() => void copy()}>
+              Copy pay link
+            </Button>
+            <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium">
+              Open pay page
+            </a>
+          </div>
+        </>
+      )}
+      {invoice.payments.length > 0 && (
+        <ul className="flex flex-col gap-1 text-sm" aria-label="Payments">
+          {invoice.payments.map((p) => (
+            <li key={p.id} data-testid="payment-row" className="flex flex-wrap items-center gap-2">
+              <Badge tone={p.status === 'paid' ? 'green' : p.status === 'failed' ? 'red' : 'amber'}>
+                {p.status === 'paid' ? 'Paid' : p.status === 'failed' ? 'Failed' : 'Processing'}
+              </Badge>
+              <span>
+                {fmtMoney(p.amountCents)} by {p.methodLabel} · {fmtDateTime(p.paidAt ?? p.createdAt)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -377,6 +427,8 @@ export function InvoicePage() {
           {j.contact.firstName} {j.contact.lastName} · {j.property.address}
         </p>
       </div>
+
+      <OnlinePayment invoice={invoice} />
 
       <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4" aria-label="Invoice">
         <div className="sm:w-56">

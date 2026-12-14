@@ -64,6 +64,13 @@
       "when": 1796745894766,
       "tag": "0008_retire_inspection_stages",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796832294766,
+      "tag": "0009_payments",
+      "breakpoints": true
     }
   ]
 }

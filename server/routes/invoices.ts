@@ -16,6 +16,8 @@ import { saveDocument } from './documents';
 import { logEmail, sendFromCrm, sendFromOutlook, siteOrigin } from './email';
 import { fillTemplate, mergeValues } from '../lib/mergeFields';
 import { INVOICE_ITEMS } from '../../shared/constants';
+import { amountDue, invoicePayments, payPath } from './payments';
+import { stripeSettings } from '../lib/stripe';
 
 /*
  * Invoices: owners, office, and the rep assigned to the job (the people who can edit the job).
@@ -79,6 +81,10 @@ function serialize(db: DB, inv: Invoice) {
     sentVia: inv.sentVia,
     sentTo: inv.sentTo,
     publicPath: `/api/public/invoice/${inv.token}.pdf`,
+    // Online payment (Stripe): the homeowner's "Pay now" link, shown when Stripe is connected and money is still due.
+    amountDueCents: amountDue(inv),
+    payPath: stripeSettings(db).secretKey && amountDue(inv) > 0 ? payPath(inv) : null,
+    payments: invoicePayments(db, inv.id),
   };
 }
 
@@ -241,6 +247,7 @@ export function invoiceRoutes(app: FastifyInstance, ctx: Ctx) {
 
     const pdf = await renderPdf(ctx, inv);
     const pdfName = fileName(inv, property.street);
+    const payable = !!stripeSettings(db).secretKey && amountDue(inv) > 0;
 
     const company = companyInfo(db);
     const lines = [
@@ -256,6 +263,7 @@ export function invoiceRoutes(app: FastifyInstance, ctx: Ctx) {
       'View or download the invoice (PDF):',
       '{{LINK}}',
       '',
+      ...(payable ? ['Pay online by card or bank transfer:', '{{PAYLINK}}', ''] : []),
       'Thank you for your business!',
       '',
       me.name,
@@ -276,8 +284,15 @@ export function invoiceRoutes(app: FastifyInstance, ctx: Ctx) {
       attached = fillTemplate(tpl.body, values).text;
       // Opened in Outlook/Gmail, the PDF can't be attached, so the link is added at the end.
       body = `${attached}\n\nYour invoice (PDF):\n{{LINK}}`;
+      if (payable) {
+        attached += '\n\nPay online by card or bank transfer:\n{{PAYLINK}}';
+        body += '\n\nPay online by card or bank transfer:\n{{PAYLINK}}';
+      }
       templateName = tpl.name;
     }
+    const payUrl = `${siteOrigin(req)}${payPath(inv)}`;
+    attached = attached.replace('{{PAYLINK}}', payUrl);
+    body = body.replace('{{PAYLINK}}', payUrl);
     const linked = body.replace('{{LINK}}', `${siteOrigin(req)}/api/public/invoice/${inv.token}.pdf`);
 
     if (via === 'crm' || via === 'myoutlook') {

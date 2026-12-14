@@ -289,4 +289,8 @@ export interface Invoice {
   sentVia: string | null;
   sentTo: string | null;
   publicPath: string;
+  amountDueCents: number;
+  /** The homeowner's "Pay now" link; null when Stripe isn't connected or nothing is due. */
+  payPath: string | null;
+  payments: { id: number; amountCents: number; method: string | null; methodLabel: string; status: 'pending' | 'paid' | 'failed'; paidAt: string | null; createdAt: string }[];
 }

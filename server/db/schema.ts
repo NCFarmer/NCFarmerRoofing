@@ -324,6 +324,28 @@ export const invoices = sqliteTable(
   (t) => [uniqueIndex('invoices_number').on(t.number), uniqueIndex('invoices_token').on(t.token), index('invoices_job').on(t.jobId)],
 );
 
+/**
+ * Online payments of an invoice through Stripe Checkout, one row per checkout the homeowner finished.
+ * Card payments are 'paid' right away; bank transfers (ACH) are 'pending' for a few days, then 'paid' or 'failed'.
+ */
+export const payments = sqliteTable(
+  'payments',
+  {
+    ...base,
+    invoiceId: integer('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    /** Stripe Checkout Session id (cs_...). */
+    sessionId: text('session_id').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    /** 'card' or 'us_bank_account' (as Stripe names them). */
+    method: text('method'),
+    status: text('status', { enum: ['pending', 'paid', 'failed'] }).notNull(),
+    paidAt: text('paid_at'),
+  },
+  (t) => [uniqueIndex('payments_session').on(t.sessionId), index('payments_invoice').on(t.invoiceId)],
+);
+
 /** Email templates (Settings). {{field}} placeholders are filled from the job and contact. */
 export const emailTemplates = sqliteTable('email_templates', {
   ...base,
@@ -373,6 +395,7 @@ export const microsoftAccounts = sqliteTable(
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
+export type Payment = typeof payments.$inferSelect;
 export type Contact = typeof contacts.$inferSelect;
 export type Property = typeof properties.$inferSelect;
 export type Job = typeof jobs.$inferSelect;

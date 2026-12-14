@@ -75,6 +75,23 @@ test('[R47] Settings › Users: Add (temporary password), Edit, Role, Deactivate
   expect((await api.json<any[]>('get', '/api/users')).find((x) => x.id === u.id).active).toBe(true);
 });
 
+test.describe('online payments', () => {
+  // A rejected key is a 400 answer, which the browser logs.
+  test.use({ allowConsole: /status of 400/ });
+  test('[A31] Settings › Online payments (Stripe): key is checked before connecting', async ({ page, signIn }) => {
+    await signIn(OWNER);
+    await page.goto('/settings');
+    const section = page.getByRole('region', { name: 'Online payments' });
+    await expect(section).toContainText('Online payments (Stripe)');
+    const connect = section.getByRole('button', { name: 'Connect' });
+    await expect(connect).toBeDisabled();
+    await section.getByLabel('Stripe secret key').fill('pk_test_abcdefghijklmnop');
+    await connect.click();
+    await expect(page.getByText('That is the publishable key')).toBeVisible();
+    await expect(section.getByTestId('stripe-status')).toHaveCount(0);
+  });
+});
+
 test('[R48] Settings › Company name, address and logo + Save are used on photo reports', async ({ page, signIn, api }) => {
   await withLock('company-settings', async () => {
     const tag = uid();
