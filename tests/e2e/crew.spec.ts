@@ -41,15 +41,21 @@ test('[A33] Needs attention › the office reports a leak, the crew marks it fix
   const c = await api.contact({ assignedRepId: REP, firstName: 'Lee', stormTag: storm });
   await api.json('post', `/api/jobs/${c.jobId}/stage`, { stage: 'paid_in_full' });
 
+  await api.json('put', `/api/jobs/${c.jobId}`, { crewUserIds: [crew.id] });
   await signIn(OWNER);
+  // The contact shows who installed the job.
+  await page.goto(`/contacts/${c.id}`);
+  await expect(page.getByTestId('job-crew')).toHaveText(`Installed by: ${crew.name}`);
   await page.goto(`/jobs/${c.jobId}`);
+  await expect(page.getByTestId('job-crew')).toHaveText(`Installed by: ${crew.name}`);
   const panel = page.getByRole('region', { name: 'Needs attention' });
   await expect(panel).toContainText('Nothing open');
   await panel.getByRole('button', { name: 'Report a problem' }).click();
   const dlg = page.getByRole('dialog', { name: 'Report a problem' });
   await dlg.getByLabel('Leak').check();
   await dlg.getByLabel("What's wrong").fill(what);
-  await dlg.getByLabel('Who fixes it').selectOption(String(crew.id));
+  // It starts out going to the crew that installed the job.
+  await expect(dlg.getByLabel('Who fixes it')).toHaveValue(String(crew.id));
   await dlg.getByRole('button', { name: 'Send to crew' }).click();
   await expect(panel.getByTestId('issue-card')).toContainText(what);
   await expect(panel).toContainText('1 open');

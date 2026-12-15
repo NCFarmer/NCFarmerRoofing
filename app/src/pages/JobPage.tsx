@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
 import type { JobDetail } from '../types';
-import { JOB_TYPES, JOB_TYPE_LABELS, STAGE_LABELS, type Stage } from '../../../shared/constants';
+import { BUILT_STAGES, JOB_TYPES, JOB_TYPE_LABELS, STAGE_LABELS, type Stage } from '../../../shared/constants';
 import { useMoveStage, useUsers } from '../hooks';
 import { directionsUrl, fmtDate, fmtDateTime, fmtMoney, daysLabel, localDay, telHref, fmtPhone } from '../format';
 import { StageSelect } from '../components/StageSelect';
@@ -419,6 +419,11 @@ export function JobPage() {
               </button>
             )}
             <span className="text-slate-500">Rep: {job.contact.assignedRepName}</span>
+            {job.crewNames.length > 0 && (
+              <span data-testid="job-crew" className="text-slate-500">
+                {BUILT_STAGES.includes(job.stage) ? 'Installed by' : 'Crew'}: {job.crewNames.join(', ')}
+              </span>
+            )}
             {job.stage === 'denied' && job.deniedAction === 'appeal' && <Badge tone="amber">Appealing</Badge>}
             {job.contact.archived && <Badge tone="amber">Contact archived</Badge>}
           </div>

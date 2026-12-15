@@ -110,6 +110,7 @@ export interface ContactDetail {
       jobType: 'insurance' | 'retail';
       totalValueCents: number | null;
       paidInFull: boolean;
+      crewNames: string[];
     }[];
   }[];
   documents: DocumentItem[];
@@ -145,6 +146,8 @@ export interface JobDetail {
   permissions: { edit: boolean; uploadPhoto: boolean; editPhoto: boolean; manageDocuments: boolean; share: boolean; delete: boolean; invoices: boolean };
   /** Crew only: this is one of their builds (they can mark it complete). */
   crewBuild: boolean;
+  /** The crew picked for this job (who builds or built it). */
+  crewNames: string[];
 }
 
 export interface Issue {

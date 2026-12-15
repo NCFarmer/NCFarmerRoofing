@@ -137,3 +137,30 @@ describe('Needs attention', () => {
     expect((await t.as(OWNER).del(`/api/issues/${i.id}`)).status).toBe(200);
   });
 });
+
+describe('the job remembers its crew', () => {
+  it('shows who installed it on the contact and the job, notes every crew change, and sends new problems to that crew', async () => {
+    const j = await job({ firstName: 'Ivy' });
+    await t.as(OWNER).post(`/api/jobs/${j.jobId}/stage`, { stage: 'job_scheduled' });
+    await t.as(OWNER).put(`/api/jobs/${j.jobId}`, { crewUserIds: [crew2] });
+    await t.as(OWNER).put(`/api/jobs/${j.jobId}`, { buildDate: '2027-03-01', crewUserIds: [crew2] }); // same crew: no second note
+    await t.as(OWNER).post(`/api/jobs/${j.jobId}/stage`, { stage: 'paid_in_full' });
+
+    const contact = (await t.as(OWNER).get(`/api/contacts/${j.id}`)).json;
+    expect(contact.properties[0].jobs[0].crewNames).toEqual(['Cody Crew']);
+    expect((await t.as(OWNER).get(`/api/jobs/${j.jobId}`)).json.crewNames).toEqual(['Cody Crew']);
+    const notes = (await t.as(OWNER).get(`/api/jobs/${j.jobId}/notes`)).json.map((n: { body: string }) => n.body);
+    expect(notes.filter((b: string) => b === 'Crew: Cody Crew.')).toHaveLength(1);
+
+    // A leak later: it goes to the crew that built it, unless someone else is picked.
+    const leak = (await t.as(REP).post(`/api/jobs/${j.jobId}/issues`, { kind: 'leak', description: 'Leak over the garage' })).json;
+    expect(leak).toMatchObject({ assignedToId: crew2, assignedToName: 'Cody Crew' });
+    const other = (await t.as(REP).post(`/api/jobs/${j.jobId}/issues`, { kind: 'other', description: 'x', assignedToId: crew })).json;
+    expect(other.assignedToId).toBe(crew);
+    const any = (await t.as(REP).post(`/api/jobs/${j.jobId}/issues`, { kind: 'other', description: 'y', assignedToId: null })).json;
+    expect(any.assignedToId).toBeNull();
+
+    await t.as(OWNER).put(`/api/jobs/${j.jobId}`, { crewUserIds: [] });
+    expect((await t.as(OWNER).get(`/api/jobs/${j.jobId}/notes`)).json[0].body).toBe('Crew removed from this job.');
+  });
+});

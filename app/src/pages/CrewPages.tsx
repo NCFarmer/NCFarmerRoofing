@@ -156,14 +156,21 @@ function FixDialog({ issue, onClose }: { issue: Issue; onClose: () => void }) {
   );
 }
 
-function ReportDialog({ job, issue, onClose }: { job: { id: number }; issue?: Issue; onClose: () => void }) {
+function ReportDialog({ job, issue, onClose }: { job: { id: number; crewUserIds?: number[] }; issue?: Issue; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const users = useUsers();
   const crew = (users.data ?? []).filter((u) => u.role === 'crew' && (u.active || u.id === issue?.assignedToId));
   const [kind, setKind] = useState<IssueKind>(issue?.kind ?? 'leak');
   const [description, setDescription] = useState(issue?.description ?? '');
-  const [assignedToId, setAssignedToId] = useState(issue?.assignedToId ? String(issue.assignedToId) : '');
+  // A new problem goes to the crew that built the job, unless someone else is picked.
+  const [assignedToId, setAssignedToId] = useState(issue ? (issue.assignedToId ? String(issue.assignedToId) : '') : '');
+  const [defaulted, setDefaulted] = useState(!!issue);
+  if (!defaulted && users.data) {
+    const own = job.crewUserIds?.find((id) => users.data.some((u) => u.id === id && u.role === 'crew' && u.active));
+    setDefaulted(true);
+    if (own) setAssignedToId(String(own));
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {

@@ -6,6 +6,7 @@ import { currentUser } from '../auth';
 import { badRequest, forbidden, HttpError, notFound, toId } from '../lib/http';
 import { can } from '../lib/permissions';
 import { errorMessage, findDuplicates, userNames, validateAddress, validateContact } from '../lib/contacts';
+import { crewIds } from '../lib/crew';
 import { createJobRow } from '../lib/jobs';
 import { phoneKey, streetKey } from '../lib/normalize';
 import { formatAddress } from '../lib/access';
@@ -143,7 +144,7 @@ export function contactRoutes(app: FastifyInstance, { db }: Ctx) {
     const jobRows = propIds.length ? db.select().from(jobs).where(inArray(jobs.propertyId, propIds)).orderBy(asc(jobs.id)).all() : [];
     const jobIds = jobRows.map((j) => j.id);
     const docs = jobIds.length ? db.select().from(documents).where(inArray(documents.jobId, jobIds)).orderBy(desc(documents.createdAt)).all() : [];
-    const names = userNames(db, [c.assignedRepId, ...docs.map((d) => d.uploadedByUserId)]);
+    const names = userNames(db, [c.assignedRepId, ...docs.map((d) => d.uploadedByUserId), ...jobRows.flatMap((j) => crewIds(j))]);
     const propAddress = new Map(props.map((p) => [p.id, formatAddress(p)]));
     const jobAddress = new Map(jobRows.map((j) => [j.id, propAddress.get(j.propertyId) ?? '']));
     return {
@@ -169,6 +170,8 @@ export function contactRoutes(app: FastifyInstance, { db }: Ctx) {
             jobType: j.jobType,
             totalValueCents: j.totalValueCents,
             paidInFull: j.paidInFull,
+            // Who builds (or built) it: the crew picked when it was scheduled.
+            crewNames: crewIds(j).map((u) => names.get(u) ?? '').filter(Boolean),
           })),
       })),
       documents: docs.map((d) => ({

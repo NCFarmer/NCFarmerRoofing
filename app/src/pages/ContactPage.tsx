@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
 import type { ContactDetail } from '../types';
-import { DOC_TYPE_LABELS, JOB_TYPE_LABELS, LEAD_SOURCE_LABELS, STAGE_LABELS } from '../../../shared/constants';
+import { DOC_TYPE_LABELS, JOB_TYPE_LABELS, LEAD_SOURCE_LABELS, STAGE_LABELS, BUILT_STAGES } from '../../../shared/constants';
 import { directionsUrl, fmtDate, fmtMoney, fullAddress, smsHref, telHref, fmtPhone } from '../format';
 import { Badge, Button, ConfirmDialog, ErrorBox, Field, Spinner, inputClass, useToast } from '../components/ui';
 import { DocPreview } from '../components/DocPreview';
@@ -277,6 +277,11 @@ export function ContactPage() {
                       {j.totalValueCents !== null && <span className="font-medium">{fmtMoney(j.totalValueCents)}</span>}
                       {j.paidInFull && <Badge tone="green">Paid</Badge>}
                       {j.claimNumber && <span className="text-slate-500">Claim {j.claimNumber}</span>}
+                      {j.crewNames.length > 0 && (
+                        <span data-testid="job-crew" className="text-slate-700">
+                          {BUILT_STAGES.includes(j.stage) ? 'Installed by' : 'Crew'}: <span className="font-medium">{j.crewNames.join(', ')}</span>
+                        </span>
+                      )}
                       <span className="ml-auto text-xs text-slate-500">Opened {fmtDate(j.createdAt)}</span>
                     </Link>
                   </li>

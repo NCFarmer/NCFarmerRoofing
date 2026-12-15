@@ -2,13 +2,13 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Ctx } from '../context';
 import type { DB } from '../db';
-import { contacts, issues, jobs, notes, properties, users, type Issue, type User } from '../db/schema';
+import { contacts, issues, jobs, notes, properties, users, type Issue, type Job, type User } from '../db/schema';
 import { currentUser } from '../auth';
 import { badRequest, forbidden, notFound, toId } from '../lib/http';
 import { can } from '../lib/permissions';
 import { formatAddress, loadJob } from '../lib/access';
 import { pushTo } from '../lib/push';
-import { crewIssueFilter, isCrewBuild } from '../lib/crew';
+import { crewIds, crewIssueFilter, isCrewBuild } from '../lib/crew';
 import { userNames } from '../lib/contacts';
 import { CREW_STAGES, ISSUE_KINDS, ISSUE_KIND_LABELS, type IssueKind } from '../../shared/constants';
 
@@ -169,18 +169,27 @@ export function crewRoutes(app: FastifyInstance, { db }: Ctx) {
     return u.id;
   };
 
-  const readIssue = (b: Record<string, unknown>) => {
+  /** The job's own crew (the first one picked, if still active): who a new problem goes to unless someone else is chosen. */
+  const jobCrew = (job: Job) => {
+    for (const id of crewIds(job)) {
+      const u = db.select().from(users).where(eq(users.id, id)).get();
+      if (u && u.role === 'crew' && u.active) return u.id;
+    }
+    return null;
+  };
+
+  const readIssue = (b: Record<string, unknown>, job?: Job) => {
     if (!isKind(b.kind)) throw badRequest('Pick what kind of problem it is: leak, installation error or other.');
     const description = String(b.description ?? '').trim().slice(0, 4000);
     if (!description) throw badRequest('Describe the problem, so the crew knows what to look for.');
-    return { kind: b.kind, description, assignedToId: readAssignee(b.assignedToId) };
+    return { kind: b.kind, description, assignedToId: job && !('assignedToId' in b) ? jobCrew(job) : readAssignee(b.assignedToId) };
   };
 
   app.post('/api/jobs/:id/issues', async (req) => {
     const me = currentUser(req);
     const { job, contact, property } = loadJob(db, toId((req.params as { id: string }).id));
     if (!can.editJob(me, contact)) throw forbidden('Only owners, office staff and the assigned rep can report a problem on this job.');
-    const v = readIssue((req.body ?? {}) as Record<string, unknown>);
+    const v = readIssue((req.body ?? {}) as Record<string, unknown>, job);
     const issue = db
       .insert(issues)
       .values({ jobId: job.id, ...v, createdById: me.id })

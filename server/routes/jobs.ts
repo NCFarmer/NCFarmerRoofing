@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { desc, eq } from 'drizzle-orm';
 import type { Ctx } from '../context';
-import { contacts, documents, issues, jobs, photos, properties, stageChanges, users, type Job } from '../db/schema';
+import { contacts, documents, issues, jobs, notes, photos, properties, stageChanges, users, type Job } from '../db/schema';
 import { currentUser } from '../auth';
 import { badRequest, forbidden, toId } from '../lib/http';
 import { deletePhoto } from '../lib/photos';
@@ -11,7 +11,7 @@ import { moveStage, today } from '../lib/jobs';
 import { userNames } from '../lib/contacts';
 import { isStage } from './contacts';
 import { CREW_STAGES, SOLD_STAGES } from '../../shared/constants';
-import { isCrewBuild } from '../lib/crew';
+import { crewIds, isCrewBuild } from '../lib/crew';
 
 const DATE_FIELDS = ['inspectionDate', 'dateOfLoss', 'adjusterMeetingDate', 'buildDate'] as const;
 const TEXT_FIELDS = ['insuranceCompany', 'claimNumber', 'adjusterName', 'adjusterPhone'] as const;
@@ -68,12 +68,13 @@ export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
     const me = currentUser(req);
     const { job, property, contact } = loadJob(db, toId((req.params as { id: string }).id));
     const history = db.select().from(stageChanges).where(eq(stageChanges.jobId, job.id)).orderBy(desc(stageChanges.at), desc(stageChanges.id)).all();
-    const names = userNames(db, [contact.assignedRepId, ...history.map((h) => h.userId)]);
+    const names = userNames(db, [contact.assignedRepId, ...history.map((h) => h.userId), ...crewIds(job)]);
     const crew = me.role === 'crew';
     return {
       // Crew get the build details only: no insurance, claim or money fields.
       ...(crew ? crewView(job) : serializeJob(job)),
       crewBuild: crew && isCrewBuild(job, me.id),
+      crewNames: crewIds(job).map((u) => names.get(u) ?? '').filter(Boolean),
       property: { id: property.id, street: property.street, city: property.city, state: property.state, zip: property.zip, address: formatAddress(property) },
       contact: {
         id: contact.id,
@@ -171,6 +172,14 @@ export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
       patch.crewUserIds = JSON.stringify([...new Set(ids)]);
     }
     const updated = db.update(jobs).set(patch).where(eq(jobs.id, job.id)).returning().get();
+    // Keep a record on the job of who the crew is (and every change to it).
+    const before = crewIds(job);
+    const after = crewIds(updated);
+    if (before.length !== after.length || before.some((x) => !after.includes(x))) {
+      const n = userNames(db, after);
+      const list = after.map((u) => n.get(u) ?? '').filter(Boolean).join(', ');
+      db.insert(notes).values({ jobId: job.id, authorId: me.id, body: list ? `Crew: ${list}.` : 'Crew removed from this job.' }).run();
+    }
     return serializeJob(updated);
   });
 
