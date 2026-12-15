@@ -150,14 +150,19 @@ describe('office', () => {
 });
 
 describe('crew', () => {
-  it('sees all jobs read-only', async () => {
-    expect((await t.as(crew).get('/api/jobs')).json.length).toBeGreaterThanOrEqual(2);
+  it('has no board, contacts or map; opens only builds, read-only', async () => {
+    expect((await t.as(crew).get('/api/jobs')).status).toBe(403);
+    expect((await t.as(crew).get('/api/contacts')).status).toBe(403);
+    expect((await t.as(crew).get(`/api/jobs/${ownJob}`)).status).toBe(403);
+    await t.as(OWNER).post(`/api/jobs/${ownJob}/stage`, { stage: 'job_scheduled' });
     expect((await t.as(crew).get(`/api/jobs/${ownJob}`)).json.permissions).toMatchObject({ edit: false, uploadPhoto: true, manageDocuments: false });
     expect((await t.as(crew).post(`/api/jobs/${ownJob}/stage`, { stage: 'new_lead' })).status).toBe(403);
     expect((await t.as(crew).put(`/api/jobs/${ownJob}`, { claimNumber: 'x' })).status).toBe(403);
     expect((await t.as(crew).post('/api/contacts', contactBody())).status).toBe(403);
   });
-  it('takes and uploads photos on any job, deletes only their own', async () => {
+  it('takes and uploads photos on their builds, deletes only their own', async () => {
+    expect((await t.as(crew).post(`/api/jobs/${otherJob}/photos`, photoForm('roof-5.jpg', { source: 'camera' }))).status).toBe(403);
+    await t.as(OWNER).post(`/api/jobs/${otherJob}/stage`, { stage: 'job_scheduled' });
     const mine = await t.as(crew).post(`/api/jobs/${otherJob}/photos`, photoForm('roof-5.jpg', { source: 'camera' }));
     expect(mine.status).toBe(200);
     const theirs = (await t.as(OWNER).post(`/api/jobs/${otherJob}/photos`, photoForm('roof-5.jpg'))).json.id;

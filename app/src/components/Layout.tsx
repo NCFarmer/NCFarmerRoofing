@@ -4,8 +4,25 @@ import { useSession } from '../session';
 import { OfflineBadge } from './OfflineBadge';
 import { ReminderBell } from '../pages/RemindersPage';
 import { cx } from './ui';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../api';
+import type { Issue } from '../types';
+
+function CountBadge({ n }: { n: number }) {
+  return (
+    <span data-testid="attention-count" className="ml-auto inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold leading-5 text-white">
+      {n}
+    </span>
+  );
+}
 
 function navItems(role: string, hasMaps: boolean) {
+  // Crew have two tabs: their builds, and problems to go back and fix.
+  if (role === 'crew')
+    return [
+      { to: '/', label: 'Builds', icon: '⌂', end: true },
+      { to: '/attention', label: 'Needs attention', icon: '⚠', end: false },
+    ];
   const items = [
     { to: '/', label: 'Board', icon: '▦', end: true },
     { to: '/contacts', label: 'Contacts', icon: '☰', end: false },
@@ -34,6 +51,9 @@ function parentOf(path: string): string {
 export function Layout({ children }: { children: ReactNode }) {
   const { user, companyName, logoUrl, openAccount, mapsKey } = useSession();
   const items = navItems(user.role, !!mapsKey);
+  // Crew see how many problems are waiting for them on the Needs attention tab.
+  const issues = useQuery({ queryKey: ['issues', 'open'], queryFn: () => api.get<Issue[]>('/api/issues'), enabled: user.role === 'crew', refetchInterval: 60_000 });
+  const count = (to: string) => (to === '/attention' && issues.data?.length ? issues.data.length : 0);
   const location = useLocation();
   const navigate = useNavigate();
   // Every page that isn't one of the main tabs gets a Back button: an installed phone app has no browser one.
@@ -65,6 +85,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 {i.icon}
               </span>
               {i.label === 'Photos' ? 'Photos feed' : i.label}
+              {count(i.to) > 0 && <CountBadge n={count(i.to)} />}
             </NavLink>
           ))}
         </nav>
@@ -124,8 +145,13 @@ export function Layout({ children }: { children: ReactNode }) {
             end={i.end}
             className={({ isActive }) => cx('flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium', isActive ? 'text-brand-800' : 'text-slate-500')}
           >
-            <span aria-hidden className="text-lg leading-none">
+            <span aria-hidden className="relative text-lg leading-none">
               {i.icon}
+              {count(i.to) > 0 && (
+                <span className="absolute -right-3 -top-1">
+                  <CountBadge n={count(i.to)} />
+                </span>
+              )}
             </span>
             {i.label}
           </NavLink>

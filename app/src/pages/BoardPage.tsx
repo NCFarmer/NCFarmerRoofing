@@ -59,6 +59,7 @@ function CardBody({ job, onStage, dragging }: { job: BoardJob; onStage?: (s: Sta
         <span data-testid="days-in-stage">{daysLabel(job.stageEnteredAt)}</span>
         {job.deniedAction === 'appeal' && job.stage === 'denied' && <Badge tone="amber">Appealing</Badge>}
         {job.stormTag && <Badge tone="blue">{job.stormTag}</Badge>}
+        {job.openIssues > 0 && <Badge tone="red">⚠ {job.openIssues === 1 ? '1 open issue' : `${job.openIssues} open issues`}</Badge>}
       </div>
       {onStage && (
         <div className="mt-2">
@@ -166,8 +167,12 @@ export function BoardPage() {
   const byStage = useMemo(() => {
     const m = new Map<Stage, BoardJob[]>(STAGES.map((s) => [s, []]));
     for (const j of jobs.data ?? []) m.get(j.stage)?.push(j);
+    // Most recently moved into the stage at the top (a card just dropped in a column goes first).
+    for (const list of m.values()) list.sort((a, b) => b.stageEnteredAt.localeCompare(a.stageEnteredAt) || b.id - a.id);
     return m;
   }, [jobs.data]);
+
+  const openIssues = (jobs.data ?? []).reduce((n, j) => n + j.openIssues, 0);
 
   const updateParams = useUpdateParams();
   const setParam = (k: string, v: string) => updateParams({ [k]: v });
@@ -191,6 +196,11 @@ export function BoardPage() {
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-4">
         <h1 className="mr-auto text-xl font-semibold">Board</h1>
+        {openIssues > 0 && (
+          <Link to="/attention" data-testid="attention-link" className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-100">
+            ⚠ {openIssues} need{openIssues === 1 ? 's' : ''} attention
+          </Link>
+        )}
         <Segmented
           label="View"
           value={view}

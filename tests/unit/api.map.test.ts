@@ -33,7 +33,8 @@ describe('jobs map API', () => {
     const archived = (await t.as(OWNER).post('/api/contacts', contactBody())).json;
     await t.as(OWNER).post(`/api/contacts/${archived.id}/archive`);
 
-    for (const who of [OWNER, REP, crew]) {
+    expect((await t.as(crew).get('/api/map')).status).toBe(403);
+    for (const who of [OWNER, REP]) {
       const res = await t.as(who).get('/api/map');
       expect(res.status).toBe(200);
       const entry = res.json.find((p: { propertyId: number }) => p.propertyId === a.propertyId);
@@ -45,9 +46,10 @@ describe('jobs map API', () => {
 
   it('anyone may fill in a missing location; only editors can change an existing one', async () => {
     const c = (await t.as(OWNER).post('/api/contacts', contactBody())).json;
-    expect((await t.as(crew).patch(`/api/properties/${c.propertyId}/location`, { lat: 35.1, lng: -78.1 })).status).toBe(200);
+    const rep2 = (await t.as(OWNER).post('/api/users', { name: 'Rhea Rep', role: 'rep' })).json.id;
+    expect((await t.as(rep2).patch(`/api/properties/${c.propertyId}/location`, { lat: 35.1, lng: -78.1 })).status).toBe(200);
     // Once filled in, a non-editor's save changes nothing (it's answered with the saved location).
-    const again = await t.as(crew).patch(`/api/properties/${c.propertyId}/location`, { lat: 36, lng: -79 });
+    const again = await t.as(rep2).patch(`/api/properties/${c.propertyId}/location`, { lat: 36, lng: -79 });
     expect(again.json).toMatchObject({ lat: 35.1, lng: -78.1 });
     expect((await t.as(OWNER).patch(`/api/properties/${c.propertyId}/location`, { lat: 36, lng: -79 })).status).toBe(200);
     expect((await t.as(OWNER).get(`/api/contacts/${c.id}`)).json.properties[0]).toMatchObject({ lat: 36, lng: -79 });

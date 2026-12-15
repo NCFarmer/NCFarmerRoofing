@@ -194,15 +194,20 @@ test('[R63] Invoice › Delete (with confirm); crew and other reps have no Invoi
   await expect(page).toHaveURL(new RegExp(`/jobs/${c.jobId}\\?tab=invoices$`));
   await expect(page.getByText('No invoices yet.')).toBeVisible();
 
-  const crew = await api.user(`Crew ${uid()}`, 'crew');
+  // Another rep sees the job without an Invoices tab; crew only see their builds, which have none.
   const rep2 = await api.user(`Rep ${uid()}`, 'rep');
-  for (const who of [crew.id, rep2.id]) {
-    await signIn(who);
-    await page.goto(`/jobs/${c.jobId}?tab=invoices`);
-    await expect(page.getByRole('tab', { name: 'Notes' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Invoices' })).toHaveCount(0);
-    await expect(page.getByRole('tab', { name: 'Photos' })).toHaveAttribute('aria-selected', 'true');
-  }
+  await signIn(rep2.id);
+  await page.goto(`/jobs/${c.jobId}?tab=invoices`);
+  await expect(page.getByRole('tab', { name: 'Notes' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Invoices' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Photos' })).toHaveAttribute('aria-selected', 'true');
+  await api.json('post', `/api/jobs/${c.jobId}/stage`, { stage: 'job_scheduled' });
+  const crew = await api.user(`Crew ${uid()}`, 'crew');
+  await signIn(crew.id);
+  await page.goto(`/jobs/${c.jobId}?tab=invoices`);
+  await expect(page.getByRole('tab', { name: 'Notes' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Invoices' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Photos' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('[A26] Branding › the logo replaces the company name in the header, sidebar and sign-in screen; Settings has phone and website', async ({ page, signIn, api, browser, baseURL }) => {

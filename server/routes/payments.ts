@@ -13,6 +13,7 @@ import { WEBHOOK_EVENTS, WEBHOOK_PATH, saveStripeSettings, stripeClient, stripeF
 import { companyInfo, setSetting } from './settings';
 import { siteOrigin } from './email';
 import { totals } from './invoices';
+import { notifyDeposit, recordDepositSession } from './deposits';
 
 /*
  * "Pay now" on invoices (Stripe Checkout). The homeowner's link opens a Stripe-hosted page for the
@@ -41,7 +42,7 @@ export function invoicePayments(db: DB, invoiceId: number) {
 export const payPath = (inv: Pick<Invoice, 'token'>) => `/api/public/invoice/${inv.token}/pay`;
 
 /** A small page for the homeowner (pay link answers that aren't a redirect to Stripe). */
-function page(reply: FastifyReply, db: DB, title: string, message: string, status = 200) {
+export function page(reply: FastifyReply, db: DB, title: string, message: string, status = 200) {
   const company = companyInfo(db);
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
   const contact = [company.companyPhone, company.companyWebsite].filter(Boolean).map(esc).join(' · ');
@@ -130,7 +131,7 @@ function notify(ctx: Ctx, inv: Invoice, payment: Payment, log: (m: string) => vo
 }
 
 /** The session with the payment method filled in, so we can say "card" or "bank transfer". */
-async function fullSession(ctx: Ctx, id: string, fallback?: Stripe.Checkout.Session) {
+export async function fullSession(ctx: Ctx, id: string, fallback?: Stripe.Checkout.Session) {
   const stripe = stripeClient(ctx.db);
   try {
     if (!stripe) throw new Error('not connected');
@@ -182,7 +183,7 @@ export function paymentRoutes(app: FastifyInstance, ctx: Ctx) {
       hook = await stripe.webhookEndpoints.create({
         url: `${siteOrigin(req)}${WEBHOOK_PATH}`,
         enabled_events: WEBHOOK_EVENTS,
-        description: 'NC Farmer Roofing CRM: marks invoices paid',
+        description: 'NC Farmer Roofing CRM: marks invoices and deposits paid',
       });
     } catch (err) {
       throw badRequest(`The key works, but Stripe would not set up payment notifications: ${(err as Error).message}`);
@@ -297,8 +298,15 @@ export function paymentRoutes(app: FastifyInstance, ctx: Ctx) {
         const s = event.data.object as Stripe.Checkout.Session;
         const failed = event.type === 'checkout.session.async_payment_failed';
         const session = await fullSession(ctx, s.id, s);
-        const result = recordSession(db, failed ? { ...session, payment_status: 'unpaid' } : session, failed);
-        if (result?.changed) notify(ctx, result.inv, result.payment, (m) => req.log.warn(m));
+        const marked = failed ? { ...session, payment_status: 'unpaid' as const } : session;
+        // Deposit links carry a depositId; invoice pay links an invoiceId.
+        if (session.metadata?.depositId) {
+          const dep = recordDepositSession(db, marked, failed);
+          if (dep?.changed) notifyDeposit(ctx, dep.deposit, (m) => req.log.warn(m));
+        } else {
+          const result = recordSession(db, marked, failed);
+          if (result?.changed) notify(ctx, result.inv, result.payment, (m) => req.log.warn(m));
+        }
       }
       return { received: true };
     });

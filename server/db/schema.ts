@@ -1,5 +1,5 @@
 import { sqliteTable, integer, text, real, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
-import { ALBUMS, DOC_TYPES, LEAD_SOURCES, ROLES, STAGES } from '../../shared/constants';
+import { ALBUMS, DOC_TYPES, ISSUE_KINDS, LEAD_SOURCES, ROLES, STAGES } from '../../shared/constants';
 
 const now = () => new Date().toISOString();
 
@@ -392,7 +392,57 @@ export const microsoftAccounts = sqliteTable(
   (t) => [uniqueIndex('microsoft_accounts_user').on(t.userId)],
 );
 
+/** "Needs attention": a leak, installation error or other problem on a job, for the crew to fix. */
+export const issues = sqliteTable(
+  'issues',
+  {
+    ...base,
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ISSUE_KINDS }).notNull(),
+    description: text('description').notNull(),
+    /** The crew member who should fix it; null = any crew. */
+    assignedToId: integer('assigned_to_id').references(() => users.id),
+    createdById: integer('created_by_id')
+      .notNull()
+      .references(() => users.id),
+    status: text('status', { enum: ['open', 'fixed'] }).notNull().default('open'),
+    fixedAt: text('fixed_at'),
+    fixedById: integer('fixed_by_id').references(() => users.id),
+    fixNote: text('fix_note'),
+  },
+  (t) => [index('issues_job').on(t.jobId), index('issues_status').on(t.status)],
+);
+
+/**
+ * A deposit pay link for a job (Stripe Checkout, like invoices). One link = one payment:
+ * open (not paid yet), pending (bank transfer clearing), paid, failed, or canceled.
+ */
+export const deposits = sqliteTable(
+  'deposits',
+  {
+    ...base,
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    token: text('token').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    description: text('description'),
+    createdById: integer('created_by_id')
+      .notNull()
+      .references(() => users.id),
+    status: text('status', { enum: ['open', 'pending', 'paid', 'failed', 'canceled'] }).notNull().default('open'),
+    sessionId: text('session_id'),
+    method: text('method'),
+    paidAt: text('paid_at'),
+  },
+  (t) => [uniqueIndex('deposits_token').on(t.token), index('deposits_job').on(t.jobId)],
+);
+
 export type User = typeof users.$inferSelect;
+export type Issue = typeof issues.$inferSelect;
+export type Deposit = typeof deposits.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
 export type Payment = typeof payments.$inferSelect;

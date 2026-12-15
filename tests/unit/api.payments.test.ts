@@ -230,3 +230,69 @@ describe('paying an invoice', () => {
     expect(page.raw.body).toContain('not set up');
   });
 });
+
+describe('deposit links', () => {
+  beforeAll(async () => {
+    // Connected, bank transfer only (an earlier test may have disconnected Stripe).
+    await t.as(OWNER).put('/api/settings/payments', { secretKey: 'sk_test_abcdefghijklmnop' });
+    await t.as(OWNER).put('/api/settings/payments/methods', { methods: 'bank' });
+  });
+
+  it('only people who can edit the job make them; the amount is checked', async () => {
+    const crew = (await t.as(OWNER).post('/api/users', { name: 'Dee Crew', role: 'crew' })).json.id;
+    expect((await t.as(crew).post(`/api/jobs/${job.jobId}/deposits`, { amount: '500' })).status).toBe(403);
+    expect((await t.as(REP).post(`/api/jobs/${job.jobId}/deposits`, { amount: 'abc' })).status).toBe(400);
+    expect((await t.as(REP).post(`/api/jobs/${job.jobId}/deposits`, { amount: '0.50' })).status).toBe(400);
+  });
+
+  it('a deposit is paid by bank transfer: processing, then paid; the job gets its deposit date and the next invoice starts with it', async () => {
+    const job2 = (await t.as(OWNER).post('/api/contacts', contactBody({ firstName: 'Dana', lastName: 'Deposit', street: '9 Down Payment Dr', assignedRepId: REP }))).json;
+    const dep = await t.as(REP).post(`/api/jobs/${job2.jobId}/deposits`, { amount: '2,500', description: '50% to order materials' });
+    expect(dep.status).toBe(200);
+    expect(dep.json).toMatchObject({ amountCents: 250_000, status: 'open', description: '50% to order materials' });
+    expect(dep.json.payUrl).toMatch(/\/api\/public\/deposit\/[\w-]+\/pay$/);
+
+    const open = await t.as(null).get(dep.json.payPath);
+    expect(open.status).toBe(303);
+    const create = calls.filter((c) => c.what === 'session.create').pop()!.args;
+    expect(create).toMatchObject({ mode: 'payment', metadata: { depositId: String(dep.json.id) }, allowed_payment_method_types: ['us_bank_account'] });
+    expect(create.line_items[0].price_data).toMatchObject({ unit_amount: 250_000, product_data: { name: 'Deposit - 9 Down Payment Dr (50% to order materials)' } });
+    expect(create.cancel_url).toMatch(/\/canceled$/);
+
+    const sid = `cs_test_${sessionCount}`;
+    Object.assign(sessions.get(sid), { payment_status: 'unpaid', payment_intent: { payment_method: { type: 'us_bank_account' } } });
+    expect(await webhook('checkout.session.completed', sid)).toBe(200);
+    expect((await t.as(REP).get(`/api/jobs/${job2.jobId}/deposits`)).json[0]).toMatchObject({ status: 'pending', methodLabel: 'bank transfer' });
+    // While it clears, the link says so instead of opening Stripe again.
+    const again = await t.as(null).get(dep.json.payPath);
+    expect(again.status).toBe(200);
+    expect(again.raw.body).toContain('processing');
+    expect((await t.as(REP).post(`/api/deposits/${dep.json.id}/cancel`)).status).toBe(400);
+
+    Object.assign(sessions.get(sid), { payment_status: 'paid' });
+    expect(await webhook('checkout.session.async_payment_succeeded', sid)).toBe(200);
+    expect(await webhook('checkout.session.async_payment_succeeded', sid)).toBe(200); // repeated: no second note
+    expect((await t.as(REP).get(`/api/jobs/${job2.jobId}/deposits`)).json[0]).toMatchObject({ status: 'paid' });
+    const j = (await t.as(OWNER).get(`/api/jobs/${job2.jobId}`)).json;
+    expect(j.soldAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const notes = JSON.stringify((await t.as(OWNER).get(`/api/jobs/${job2.jobId}/notes`)).json);
+    expect(notes).toContain('Deposit payment started: $2,500.00 by bank transfer');
+    expect(notes.split('Deposit paid online: $2,500.00 by bank transfer').length - 1).toBe(1);
+    expect((await t.as(null).get(dep.json.payPath)).raw.body).toContain('deposit is paid');
+
+    const inv = (await t.as(REP).post(`/api/jobs/${job2.jobId}/invoices`)).json;
+    expect(inv.depositCents).toBe(250_000);
+  });
+
+  it('an unpaid link can be turned off; a failed one can be tried again', async () => {
+    const dep = (await t.as(OWNER).post(`/api/jobs/${job.jobId}/deposits`, { amount: '100' })).json;
+    await t.as(null).get(dep.payPath);
+    const sid = `cs_test_${sessionCount}`;
+    expect(await webhook('checkout.session.async_payment_failed', sid)).toBe(200);
+    expect((await t.as(OWNER).get(`/api/jobs/${job.jobId}/deposits`)).json[0]).toMatchObject({ status: 'failed' });
+    expect((await t.as(null).get(dep.payPath)).status).toBe(303);
+    expect((await t.as(OWNER).post(`/api/deposits/${dep.id}/cancel`)).json.status).toBe('canceled');
+    expect((await t.as(null).get(dep.payPath)).status).toBe(404);
+    expect((await t.as(null).get(`/api/public/deposit/${dep.payPath.split('/')[4]}/canceled`)).status).toBe(404);
+  });
+});

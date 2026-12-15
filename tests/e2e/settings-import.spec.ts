@@ -46,6 +46,7 @@ test('[R47] Settings › Users: Add (temporary password), Edit, Role, Deactivate
 
   // A photo they took keeps their name after deactivation.
   const c = await api.contact();
+  await api.json('post', `/api/jobs/${c.jobId}/stage`, { stage: 'job_scheduled' }); // a build, so the crew login can add to it
   await api.as(u.id).photo(c.jobId);
 
   await row.getByRole('button', { name: 'Edit' }).click();
@@ -79,6 +80,8 @@ test.describe('online payments', () => {
   // A rejected key is a 400 answer, which the browser logs.
   test.use({ allowConsole: /status of 400/ });
   test('[A31] Settings › Online payments (Stripe): key is checked before connecting', async ({ page, signIn }) => {
+    // Not alongside the deposit test, which pretends Stripe is connected.
+    await withLock('stripe', async () => {
     await signIn(OWNER);
     await page.goto('/settings');
     const section = page.getByRole('region', { name: 'Online payments' });
@@ -89,6 +92,7 @@ test.describe('online payments', () => {
     await connect.click();
     await expect(page.getByText('That is the publishable key')).toBeVisible();
     await expect(section.getByTestId('stripe-status')).toHaveCount(0);
+    });
   });
 });
 

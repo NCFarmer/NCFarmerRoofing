@@ -139,6 +139,14 @@ export const BUILT_STAGES: readonly Stage[] = ['build_complete', 'completion_doc
 /** Jobs that ended without a build (denied claims included): shown grey on the jobs map. */
 export const CLOSED_STAGES: readonly Stage[] = ['closed_no_damage', 'denied', 'closed_lost'];
 
+/** Crew see only jobs in these stages (and jobs with a problem for them to fix). */
+export const CREW_STAGES: readonly Stage[] = ['job_scheduled', 'build_complete'];
+
+/** "Needs attention" problems on a job. */
+export const ISSUE_KINDS = ['leak', 'install_error', 'other'] as const;
+export type IssueKind = (typeof ISSUE_KINDS)[number];
+export const ISSUE_KIND_LABELS: Record<IssueKind, string> = { leak: 'Leak', install_error: 'Installation error', other: 'Other' };
+
 export type MapStatus = 'built' | 'open' | 'warm' | 'closed';
 /** One marker per house: green if any job there reached Build complete, else blue if any is in progress, else orange for a warm lead (Follow up soon), else grey. */
 export function mapStatus(stages: readonly string[]): MapStatus {

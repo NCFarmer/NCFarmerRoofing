@@ -22,6 +22,9 @@ import { mapRoutes } from './routes/map';
 import { noteRoutes } from './routes/notes';
 import { invoiceRoutes } from './routes/invoices';
 import { paymentRoutes } from './routes/payments';
+import { depositRoutes } from './routes/deposits';
+import { crewRoutes } from './routes/crew';
+import { registerCrewGuard } from './lib/crew';
 import { emailRoutes } from './routes/email';
 import { microsoftRoutes } from './routes/microsoft';
 
@@ -57,6 +60,7 @@ export async function buildApp(opts: BuildOptions) {
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: config.maxUploadMb * 1024 * 1024, files: 1, fields: 30 } });
   registerAuth(app, db, config.secureCookies);
+  registerCrewGuard(app, db);
 
   app.setErrorHandler((err: FastifyError | HttpError, req, reply) => {
     if (err instanceof HttpError) return reply.code(err.statusCode).send({ message: err.message, ...err.extra });
@@ -84,6 +88,8 @@ export async function buildApp(opts: BuildOptions) {
   noteRoutes(app, ctx);
   invoiceRoutes(app, ctx);
   paymentRoutes(app, ctx);
+  depositRoutes(app, ctx);
+  crewRoutes(app, ctx);
   emailRoutes(app, ctx);
   microsoftRoutes(app, ctx);
 

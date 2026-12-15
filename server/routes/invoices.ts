@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { Ctx } from '../context';
 import type { DB } from '../db';
-import { emailTemplates, invoices, users, type Invoice } from '../db/schema';
+import { deposits, emailTemplates, invoices, users, type Invoice } from '../db/schema';
 import { currentUser } from '../auth';
 import { badRequest, forbidden, notFound, toId } from '../lib/http';
 import { can } from '../lib/permissions';
@@ -25,6 +25,17 @@ import { payByText, stripeSettings } from '../lib/stripe';
  */
 
 const FIRST_NUMBER = 1001;
+
+function paidDeposits(db: DB, jobId: number) {
+  const sum = db
+    .select()
+    .from(deposits)
+    .where(eq(deposits.jobId, jobId))
+    .all()
+    .filter((d) => d.status === 'paid')
+    .reduce((a, d) => a + d.amountCents, 0);
+  return sum || null;
+}
 const SEND_VIA = ['myoutlook', 'crm', 'outlook365', 'outlookcom', 'outlookapp', 'gmail', 'mailapp', 'share'] as const;
 
 export interface InvoiceItem {
@@ -160,6 +171,8 @@ export function invoiceRoutes(app: FastifyInstance, ctx: Ctx) {
         number: Math.max(FIRST_NUMBER, (max ?? 0) + 1),
         issuedOn: today(),
         items: '[]',
+        // Deposits already paid online through a deposit link start out as the invoice's deposit.
+        depositCents: paidDeposits(db, job.id),
         createdById: me.id,
         token: crypto.randomBytes(18).toString('base64url'),
       })

@@ -75,3 +75,15 @@ describe('stage moves', () => {
     expect(res.json).toMatchObject({ insuranceCompany: 'State Farm', claimNumber: 'CLM-1', claimDecision: 'approved', acvReceived: true, crewUserIds: [1, 2] });
   });
 });
+
+describe('board order', () => {
+  it('lists the job moved into a stage most recently first', async () => {
+    const a = (await t.as(OWNER).post('/api/contacts', contactBody())).json.jobId;
+    const b = (await t.as(OWNER).post('/api/contacts', contactBody())).json.jobId;
+    await t.as(OWNER).post(`/api/jobs/${a}/stage`, { stage: 'claim_filed' });
+    await new Promise((r) => setTimeout(r, 5));
+    await t.as(OWNER).post(`/api/jobs/${b}/stage`, { stage: 'claim_filed' });
+    const ids = (await t.as(OWNER).get('/api/jobs')).json.filter((j: { stage: string }) => j.stage === 'claim_filed').map((j: { id: number }) => j.id);
+    expect(ids.indexOf(b)).toBeLessThan(ids.indexOf(a));
+  });
+});

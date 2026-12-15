@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import { asc, desc, eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import type { Ctx } from '../context';
-import { contacts, documents, jobs, photos, properties, stageChanges, users, type Job } from '../db/schema';
+import { contacts, documents, issues, jobs, photos, properties, stageChanges, users, type Job } from '../db/schema';
 import { currentUser } from '../auth';
 import { badRequest, forbidden, toId } from '../lib/http';
 import { deletePhoto } from '../lib/photos';
@@ -10,7 +10,8 @@ import { formatAddress, loadJob } from '../lib/access';
 import { moveStage, today } from '../lib/jobs';
 import { userNames } from '../lib/contacts';
 import { isStage } from './contacts';
-import { SOLD_STAGES } from '../../shared/constants';
+import { CREW_STAGES, SOLD_STAGES } from '../../shared/constants';
+import { isCrewBuild } from '../lib/crew';
 
 const DATE_FIELDS = ['inspectionDate', 'dateOfLoss', 'adjusterMeetingDate', 'buildDate'] as const;
 const TEXT_FIELDS = ['insuranceCompany', 'claimNumber', 'adjusterName', 'adjusterPhone'] as const;
@@ -28,8 +29,11 @@ export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
       .innerJoin(contacts, eq(properties.contactId, contacts.id))
       .innerJoin(users, eq(contacts.assignedRepId, users.id))
       .where(eq(contacts.archived, false))
-      .orderBy(asc(jobs.stageEnteredAt))
+      // Newest in each stage first: the job moved into a stage most recently is at the top of its column.
+      .orderBy(desc(jobs.stageEnteredAt), desc(jobs.id))
       .all();
+    const open = new Map<number, number>();
+    for (const i of db.select({ jobId: issues.jobId }).from(issues).where(eq(issues.status, 'open')).all()) open.set(i.jobId, (open.get(i.jobId) ?? 0) + 1);
     return rows
       .filter(({ contact }) => {
         if (me.role === 'rep' && contact.assignedRepId !== me.id) return false;
@@ -56,6 +60,7 @@ export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
         totalValueCents: job.totalValueCents,
         // How many jobs this homeowner has, so cards can say which one this is.
         contactJobCount: rows.filter((r) => r.contact.id === contact.id).length,
+        openIssues: open.get(job.id) ?? 0,
       }));
   });
 
@@ -64,20 +69,23 @@ export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
     const { job, property, contact } = loadJob(db, toId((req.params as { id: string }).id));
     const history = db.select().from(stageChanges).where(eq(stageChanges.jobId, job.id)).orderBy(desc(stageChanges.at), desc(stageChanges.id)).all();
     const names = userNames(db, [contact.assignedRepId, ...history.map((h) => h.userId)]);
+    const crew = me.role === 'crew';
     return {
-      ...serializeJob(job),
+      // Crew get the build details only: no insurance, claim or money fields.
+      ...(crew ? crewView(job) : serializeJob(job)),
+      crewBuild: crew && isCrewBuild(job, me.id),
       property: { id: property.id, street: property.street, city: property.city, state: property.state, zip: property.zip, address: formatAddress(property) },
       contact: {
         id: contact.id,
         firstName: contact.firstName,
         lastName: contact.lastName,
         phone: contact.phone,
-        email: contact.email,
+        email: crew ? null : contact.email,
         assignedRepId: contact.assignedRepId,
         assignedRepName: names.get(contact.assignedRepId) ?? '',
         archived: contact.archived,
       },
-      history: history.map((h) => ({ id: h.id, fromStage: h.fromStage, toStage: h.toStage, at: h.at, userId: h.userId, userName: names.get(h.userId) ?? '' })),
+      history: (crew ? [] : history).map((h) => ({ id: h.id, fromStage: h.fromStage, toStage: h.toStage, at: h.at, userId: h.userId, userName: names.get(h.userId) ?? '' })),
       permissions: {
         edit: can.editJob(me, contact),
         uploadPhoto: can.uploadPhoto(me, contact),
@@ -169,10 +177,13 @@ export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
   app.post('/api/jobs/:id/stage', async (req) => {
     const me = currentUser(req);
     const { job, contact } = loadJob(db, toId((req.params as { id: string }).id));
-    if (!can.editJob(me, contact)) throw forbidden('You can only move your own leads.');
     const stage = (req.body as { stage?: unknown })?.stage;
     if (!isStage(stage)) throw badRequest('Unknown stage');
-    return serializeJob(moveStage(db, job, stage, me.id));
+    // Crew can only mark their builds complete (or take that back): Job scheduled ⇄ Build complete.
+    const crewMove = me.role === 'crew' && isCrewBuild(job, me.id) && CREW_STAGES.includes(stage);
+    if (!crewMove && !can.editJob(me, contact)) throw forbidden(me.role === 'crew' ? 'Crew can only move a build between Job scheduled and Build complete.' : 'You can only move your own leads.');
+    const moved = moveStage(db, job, stage, me.id);
+    return me.role === 'crew' ? crewView(moved) : serializeJob(moved);
   });
 
   // Actions shown on Denied jobs (spec 5.2).
@@ -215,6 +226,30 @@ export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {
     if (job.stage !== 'closed_no_damage') throw badRequest('Only "Closed: no damage" jobs can be reopened.');
     return serializeJob(moveStage(db, job, 'new_lead', me.id));
   });
+}
+
+const CREW_HIDDEN = [
+  'insuranceCompany',
+  'claimNumber',
+  'dateOfLoss',
+  'adjusterName',
+  'adjusterPhone',
+  'adjusterMeetingDate',
+  'claimDecision',
+  'deniedAction',
+  'acvReceived',
+  'depreciationReceived',
+  'paidInFull',
+  'totalValueCents',
+  'paidAt',
+  'soldAt',
+  'inspectionDate',
+] as const;
+
+function crewView(job: Job) {
+  const out: Record<string, unknown> = serializeJob(job);
+  for (const k of CREW_HIDDEN) out[k] = null;
+  return out as ReturnType<typeof serializeJob>;
 }
 
 export function serializeJob(job: Job) {

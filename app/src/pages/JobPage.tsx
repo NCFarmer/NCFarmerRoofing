@@ -14,6 +14,8 @@ import { NotesTab } from '../components/NotesTab';
 import { InvoicesTab } from './InvoicePage';
 import { EmailDialog } from '../components/EmailDialog';
 import { useUpdateParams } from '../useUpdateParams';
+import { CrewJobView, IssuesPanel } from './CrewPages';
+import { useSession } from '../session';
 
 type InsuranceForm = {
   jobType: string;
@@ -333,11 +335,13 @@ export function JobPage() {
   const move = useMoveStage();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const { user } = useSession();
   const q = useQuery({ queryKey: ['job', jobId], queryFn: () => api.get<JobDetail>(`/api/jobs/${jobId}`) });
 
   if (q.isLoading) return <Spinner />;
   if (q.error || !q.data) return <ErrorBox error={q.error} />;
   const job = q.data;
+  if (user.role === 'crew') return <CrewJobView job={job} />;
   const tab = requested === 'invoices' && !job.permissions.invoices ? 'photos' : requested;
   const name = `${job.contact.firstName} ${job.contact.lastName}`.trim();
 
@@ -455,6 +459,8 @@ export function JobPage() {
           )}
         </div>
       </div>
+
+      <IssuesPanel job={job} />
 
       <InsuranceSection job={job} />
 

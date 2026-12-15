@@ -10,6 +10,7 @@ import { Badge, Button, ConfirmDialog, ErrorBox, Field, Modal, Spinner, cx, inpu
 import { useSession } from '../session';
 import { useEmailTemplates } from '../components/EmailDialog';
 import { PdfPreview } from '../components/DocPreview';
+import { DepositsSection } from '../components/DepositsSection';
 
 type Row = { id: number; key: string; title: string; description: string; amount: string; showDetails: boolean };
 let rowId = 0;
@@ -41,6 +42,7 @@ export function InvoicesTab({ job }: { job: JobDetail }) {
 
   return (
     <div className="flex flex-col gap-3">
+      <DepositsSection job={job} />
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm text-slate-500">{list.data ? `${list.data.length} invoice${list.data.length === 1 ? '' : 's'}` : ''}</span>
         <Button variant="primary" disabled={busy} onClick={() => void create()}>

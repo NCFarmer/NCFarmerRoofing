@@ -12,6 +12,8 @@ beforeAll(async () => {
   t = await makeApp();
   crew = (await t.as(OWNER).post('/api/users', { name: 'Carl Crew', role: 'crew' })).json.id;
   jobId = (await t.as(OWNER).post('/api/contacts', contactBody({ firstName: 'Nora', lastName: 'Notes', street: '5 Memo Ln' }))).json.jobId;
+  // A build, so the crew login can open it.
+  await t.as(OWNER).post(`/api/jobs/${jobId}/stage`, { stage: 'job_scheduled' });
 });
 afterAll(() => t.close());
 afterEach(() => vi.restoreAllMocks());

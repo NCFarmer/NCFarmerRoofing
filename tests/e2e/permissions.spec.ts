@@ -81,29 +81,30 @@ test('[PERM] Office › sees and edits all, moves any lead, uploads documents; n
   expect(await office.status('put', `/api/jobs/${w.own.jobId}`, { claimNumber: 'OFF-1' })).toBe(200);
 });
 
-test('[PERM] Crew › all jobs read-only, no stage moves, can take and upload photos on any job', async ({ page, signIn, api }) => {
+test('[PERM] Crew › only Builds and Needs attention; their builds read-only except Mark build complete; photos on their builds', async ({ page, signIn, api }) => {
   const w = await world(api);
+  await api.json('post', `/api/jobs/${w.other.jobId}/stage`, { stage: 'job_scheduled' });
   await signIn(w.crew.id);
-  await page.goto(`/?storm=${w.storm}`);
-  await expect(page.getByTestId('job-card')).toHaveCount(2);
-  await expect(page.getByLabel(`Stage for ${w.own.name}`)).toBeDisabled();
-  await expect(page.getByRole('link', { name: '+ New lead' })).toHaveCount(0);
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Main' }).first();
+  await expect(nav.getByRole('link')).toHaveText([/Builds$/, /Needs attention/]);
   await page.goto(`/jobs/${w.other.jobId}`);
-  await expect(page.getByLabel('Job stage')).toBeDisabled();
-  await openDetails(page);
-  await expect(page.getByLabel('Insurance company')).toBeDisabled();
-  await expect(page.getByRole('region', { name: 'Insurance details' }).getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: w.other.street })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Insurance details' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Files' })).toHaveCount(0);
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Upload' }).click()]);
   await chooser.setFiles('tests/fixtures/roof-4.jpg');
   await expect(page.getByTestId('photo-thumb')).toHaveCount(1);
   expect((await api.photos(w.other.jobId))[0].takenByName).toBe(w.crew.name);
-  await page.getByRole('tab', { name: 'Files' }).click();
-  await expect(page.getByRole('button', { name: 'Upload file' })).toHaveCount(0);
+  // Anything else: refused (the board, contacts, a job that isn't a build).
   await page.goto('/contacts');
-  await expect(page.getByRole('link', { name: '+ New contact' })).toHaveCount(0);
+  await expect(page.getByText('Page not found.')).toBeVisible();
   const crew = api.as(w.crew.id);
-  expect(await crew.status('post', `/api/jobs/${w.own.jobId}/stage`, { stage: 'claim_filed' })).toBe(403);
-  expect(await crew.status('put', `/api/jobs/${w.own.jobId}`, { claimNumber: 'x' })).toBe(403);
+  expect(await crew.status('get', '/api/jobs')).toBe(403);
+  expect(await crew.status('get', '/api/contacts')).toBe(403);
+  expect(await crew.status('get', `/api/jobs/${w.own.jobId}`)).toBe(403);
+  expect(await crew.status('post', `/api/jobs/${w.other.jobId}/stage`, { stage: 'claim_filed' })).toBe(403);
+  expect(await crew.status('put', `/api/jobs/${w.other.jobId}`, { claimNumber: 'x' })).toBe(403);
   expect(await crew.status('post', '/api/contacts', { firstName: 'x' })).toBe(403);
   expect(await crew.status('get', '/api/feed')).toBe(403);
 });

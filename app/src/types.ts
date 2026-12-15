@@ -50,6 +50,8 @@ export interface BoardJob {
   jobType: 'insurance' | 'retail';
   totalValueCents: number | null;
   contactJobCount: number;
+  /** Open "Needs attention" problems on this job. */
+  openIssues: number;
 }
 
 export interface ContactListItem {
@@ -141,6 +143,53 @@ export interface JobDetail {
   contact: { id: number; firstName: string; lastName: string; phone: string; email: string | null; assignedRepId: number; assignedRepName: string; archived: boolean };
   history: { id: number; fromStage: Stage | null; toStage: Stage; at: string; userId: number; userName: string }[];
   permissions: { edit: boolean; uploadPhoto: boolean; editPhoto: boolean; manageDocuments: boolean; share: boolean; delete: boolean; invoices: boolean };
+  /** Crew only: this is one of their builds (they can mark it complete). */
+  crewBuild: boolean;
+}
+
+export interface Issue {
+  id: number;
+  jobId: number;
+  kind: 'leak' | 'install_error' | 'other';
+  kindLabel: string;
+  description: string;
+  status: 'open' | 'fixed';
+  assignedToId: number | null;
+  assignedToName: string | null;
+  createdById: number;
+  createdByName: string;
+  createdAt: string;
+  fixedAt: string | null;
+  fixedByName: string | null;
+  fixNote: string | null;
+  homeownerName: string;
+  phone: string;
+  address: string;
+}
+
+export interface CrewBuild {
+  id: number;
+  stage: Stage;
+  buildDate: string | null;
+  stageEnteredAt: string;
+  homeownerName: string;
+  phone: string;
+  address: string;
+}
+
+export interface Deposit {
+  id: number;
+  jobId: number;
+  amountCents: number;
+  description: string | null;
+  status: 'open' | 'pending' | 'paid' | 'failed' | 'canceled';
+  method: string | null;
+  methodLabel: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  createdByName: string;
+  payPath: string;
+  payUrl: string | null;
 }
 
 export interface PhotoItem {

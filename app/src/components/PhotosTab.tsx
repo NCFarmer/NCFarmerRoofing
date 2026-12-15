@@ -169,7 +169,7 @@ function ShareLinkDialog({ job, selectedIds, onClose }: { job: JobDetail; select
 function ShareLinksList({ job }: { job: JobDetail }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const links = useQuery({ queryKey: ['share-links', job.id], queryFn: () => api.get<ShareLinkItem[]>(`/api/jobs/${job.id}/share-links`) });
+  const links = useQuery({ queryKey: ['share-links', job.id], queryFn: () => api.get<ShareLinkItem[]>(`/api/jobs/${job.id}/share-links`), enabled: job.permissions.share });
   if (!links.data?.length) return null;
   const off = async (id: number) => {
     try {
@@ -587,9 +587,12 @@ export function PhotosTab({ job }: { job: JobDetail }) {
               </select>
             </>
           )}
-          <Button small onClick={() => setDialog('copy')} disabled={busy || none}>
-            Copy to job
-          </Button>
+          {/* Crew only see their own builds, so they don't copy photos between jobs. */}
+          {user.role !== 'crew' && (
+            <Button small onClick={() => setDialog('copy')} disabled={busy || none}>
+              Copy to job
+            </Button>
+          )}
           {shareSupported && (
             <Button small disabled={none} onClick={() => void shareSelected()}>
               {preparedShare ? 'Share now' : 'Share'}

@@ -256,7 +256,7 @@ test.describe('jobs map', () => {
     fs.rmSync(dataDir, { recursive: true, force: true });
   });
 
-  test('[R55] Map › every role has a Map tab; houses are green from Build complete on, blue in progress, grey closed; tap a marker to open the job', async ({ page, context, request }) => {
+  test('[R55] Map › every role but crew has a Map tab; houses are green from Build complete on, blue in progress, grey closed; tap a marker to open the job', async ({ page, context, request }) => {
     const h = { cookie: authCookie(OWNER, dataDir) };
     const make = async (first: string, stage: string | null, coords: boolean) => {
       const c = await (
@@ -290,10 +290,10 @@ test.describe('jobs map', () => {
     await make('Warmlead', 'follow_up_soon', true);
     const typed = await make('Typedonly', null, false); // no saved location: looked up on the map
 
-    // Crew see the map too.
-    const crew = await (await request.post(`${base}/api/users`, { headers: h, data: { name: `Crew ${uid()}`, role: 'crew' } })).json();
+    // Reps and office see the map too (crew have only Builds and Needs attention).
+    const viewer = await (await request.post(`${base}/api/users`, { headers: h, data: { name: `Office ${uid()}`, role: 'office' } })).json();
     await fakeGoogle(context);
-    await context.addCookies([{ name: 'sid', value: newSessionToken(crew.id, dataDir), url: base }]);
+    await context.addCookies([{ name: 'sid', value: newSessionToken(viewer.id, dataDir), url: base }]);
     await page.goto(`${base}/`);
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Map' }).click();
     await expect(page.getByRole('heading', { name: 'Map' })).toBeVisible();

@@ -21,6 +21,7 @@ import { InvoicePage } from './pages/InvoicePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ImportPage } from './pages/ImportPage';
 import { PublicGallery } from './pages/PublicGallery';
+import { AttentionPage, CrewBuildsPage } from './pages/CrewPages';
 import { DEFAULT_COMPANY_NAME } from '../../shared/constants';
 
 function OwnerOnly({ children }: { children: ReactNode }) {
@@ -97,8 +98,19 @@ function SignedInApp() {
   return (
     <SessionCtx.Provider value={session}>
       <Layout>
+        {session.user.role === 'crew' ? (
+          // Crew: their builds and Needs attention, and the jobs those open.
+          <Routes>
+            <Route path="/" element={<CrewBuildsPage />} />
+            <Route path="/attention" element={<AttentionPage />} />
+            <Route path="/jobs/:id" element={<JobPage />} />
+            <Route path="/reminders" element={<RemindersPage />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        ) : (
         <Routes>
           <Route path="/" element={<BoardPage />} />
+          <Route path="/attention" element={<AttentionPage />} />
           <Route path="/contacts" element={<ContactsPage />} />
           <Route path="/contacts/new" element={<ContactFormPage />} />
           <Route path="/contacts/:id" element={<ContactPage />} />
@@ -135,6 +147,7 @@ function SignedInApp() {
           />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        )}
       </Layout>
       {accountOpen && <AccountMenu user={session.user} onClose={() => setAccountOpen(false)} />}
     </SessionCtx.Provider>

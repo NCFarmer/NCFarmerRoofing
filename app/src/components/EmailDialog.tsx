@@ -30,6 +30,8 @@ export function EmailDialog({
   homeownerName,
   homeownerEmail,
   onClose,
+  initialSubject,
+  initialBody,
 }: {
   jobs: { id: number; label: string }[];
   defaultJobId: number;
@@ -37,6 +39,9 @@ export function EmailDialog({
   homeownerName: string;
   homeownerEmail: string | null;
   onClose: () => void;
+  /** Start with this message (a deposit link, say) instead of a blank one. */
+  initialSubject?: string;
+  initialBody?: string;
 }) {
   const { mailFrom, outlook } = useSession();
   const qc = useQueryClient();
@@ -59,8 +64,8 @@ export function EmailDialog({
   const [templateId, setTemplateId] = useState('');
   const [templateName, setTemplateName] = useState<string | null>(null);
   const [to, setTo] = useState(homeownerEmail ?? '');
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
+  const [subject, setSubject] = useState(initialSubject ?? '');
+  const [body, setBody] = useState(initialBody ?? '');
   const [missing, setMissing] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);

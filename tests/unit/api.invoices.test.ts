@@ -73,7 +73,8 @@ describe('invoices', () => {
       expect((await t.as(who).get(`/api/invoices/${invId}`)).status).toBe(403);
       expect((await t.as(who).post(`/api/jobs/${job.jobId}/invoices`)).status).toBe(403);
     }
-    expect((await t.as(crew).get(`/api/jobs/${job.jobId}`)).json.permissions.invoices).toBe(false);
+    // Crew can't open this job at all (it isn't one of their builds).
+    expect((await t.as(crew).get(`/api/jobs/${job.jobId}`)).status).toBe(403);
     expect((await t.as(REP).get(`/api/jobs/${job.jobId}`)).json.permissions.invoices).toBe(true);
   });
 
