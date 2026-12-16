@@ -24,6 +24,7 @@ import { invoiceRoutes } from './routes/invoices';
 import { paymentRoutes } from './routes/payments';
 import { depositRoutes } from './routes/deposits';
 import { crewRoutes } from './routes/crew';
+import { sheetRoutes } from './routes/sheets';
 import { registerCrewGuard } from './lib/crew';
 import { emailRoutes } from './routes/email';
 import { microsoftRoutes } from './routes/microsoft';
@@ -90,6 +91,7 @@ export async function buildApp(opts: BuildOptions) {
   paymentRoutes(app, ctx);
   depositRoutes(app, ctx);
   crewRoutes(app, ctx);
+  sheetRoutes(app, ctx);
   emailRoutes(app, ctx);
   microsoftRoutes(app, ctx);
 
