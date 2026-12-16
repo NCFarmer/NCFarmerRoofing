@@ -10,7 +10,7 @@ import { formatAddress, loadJob } from '../lib/access';
 import { today } from '../lib/jobs';
 import { contentDisposition } from '../lib/multipart';
 import { WARRANTY_SIGNERS, warrantyPdf, type WarrantyData } from '../lib/warrantyPdf';
-import { getSetting } from './settings';
+import { companyInfo } from './settings';
 
 /*
  * The Limited Lifetime Workmanship Warranty certificate, filled in for a job:
@@ -38,7 +38,7 @@ export function warrantyFor(db: DB, jobId: number, now = new Date()) {
     .orderBy(asc(stageChanges.at))
     .get();
   const completed = built ? today(new Date(built.at)) : job.buildDate ? job.buildDate.slice(0, 10) : null;
-  const roofSystem = (job.roofSystem ?? '').trim() || (getSetting(db, 'warrantyRoofSystem') ?? '').trim();
+  const roofSystem = (job.roofSystem ?? '').trim() || companyInfo(db).roofSystemDefault.trim();
   const data: WarrantyData = {
     homeowner: `${contact.firstName} ${contact.lastName}`.trim(),
     completedOn: completed ? longDate(completed) : '',

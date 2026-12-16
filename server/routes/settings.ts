@@ -13,7 +13,7 @@ import { buildPhotoReport } from '../lib/report';
 import { userNames } from '../lib/contacts';
 import { forbidden } from '../lib/http';
 import { saveDocument, serializeDocs } from './documents';
-import { DEFAULT_COMPANY_NAME } from '../../shared/constants';
+import { DEFAULT_COMPANY_NAME, DEFAULT_ROOF_SYSTEM } from '../../shared/constants';
 import { sendStored } from './photos';
 
 export function getSetting(db: DB, key: string) {
@@ -28,6 +28,8 @@ export function companyInfo(db: DB) {
     companyAddress: getSetting(db, 'companyAddress') ?? '',
     companyPhone: getSetting(db, 'companyPhone') ?? '',
     companyWebsite: getSetting(db, 'companyWebsite') ?? '',
+    // Used on the warranty (and in emails) for jobs whose own roof system is empty.
+    roofSystemDefault: getSetting(db, 'warrantyRoofSystem') || DEFAULT_ROOF_SYSTEM,
     logoKey,
     // Public: the logo is shown on the sign-in screen and in shared galleries.
     logoUrl: logoKey ? `/api/public/logo?v=${encodeURIComponent(logoKey)}` : null,

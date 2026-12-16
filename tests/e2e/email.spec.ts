@@ -315,7 +315,8 @@ test.describe('automatic emails', () => {
     await expect(attach).toBeChecked();
     await expect(page.getByText('The warranty certificate will be attached')).toBeVisible();
     const roof = page.getByRole('form', { name: 'Warranty certificate' });
-    await roof.getByLabel('Default roof system').fill('CertainTeed Landmark architectural shingles');
+    await expect(roof.getByLabel('Default roof system')).toHaveValue('CertainTeed Lifetime Architectural Shingle Roof System');
+    await roof.getByLabel('Default roof system').selectOption('JD Metal Standing Seam Metal Roof System');
     await roof.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Default roof system saved')).toBeVisible();
 

@@ -13,7 +13,7 @@ import { logEmail, mailConfig } from './email';
 import { saveDocument } from './documents';
 import { warrantyFor } from './warranty';
 import { warrantyPdf } from '../lib/warrantyPdf';
-import { STAGES, STAGE_LABELS, type Stage } from '../../shared/constants';
+import { ROOF_SYSTEMS, STAGES, STAGE_LABELS, type Stage } from '../../shared/constants';
 
 /*
  * Settings → Email sending (owners).
@@ -187,7 +187,8 @@ export function autoEmailRoutes(app: FastifyInstance, ctx: Ctx) {
         .all()
         .sort((a, b) => a.name.localeCompare(b.name)),
       stages: AUTO_STAGES.map((s) => ({ stage: s, label: STAGE_LABELS[s], templateId: map[s] ?? null, warranty: warranties.includes(s) })),
-      warrantyRoofSystem: getSetting(db, 'warrantyRoofSystem') ?? '',
+      warrantyRoofSystem: companyInfo(db).roofSystemDefault,
+      roofSystems: ROOF_SYSTEMS,
       recent: recent.map((r) => {
         let where = '';
         try {
@@ -239,8 +240,9 @@ export function autoEmailRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.put('/api/settings/warranty', async (req) => {
     requireRole(req, 'owner');
-    const roofSystem = String(((req.body ?? {}) as { roofSystem?: unknown }).roofSystem ?? '').trim().slice(0, 200);
-    setSetting(db, 'warrantyRoofSystem', roofSystem || null);
+    const roofSystem = String(((req.body ?? {}) as { roofSystem?: unknown }).roofSystem ?? '').trim();
+    if (!(ROOF_SYSTEMS as readonly string[]).includes(roofSystem)) throw badRequest(`Pick one of: ${ROOF_SYSTEMS.join(', ')}.`);
+    setSetting(db, 'warrantyRoofSystem', roofSystem);
     return status();
   });
 

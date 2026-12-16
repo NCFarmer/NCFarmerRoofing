@@ -204,6 +204,11 @@ export const INVOICE_ITEMS = [
 export type InvoiceItemKey = (typeof INVOICE_ITEMS)[number]['key'];
 
 /** Fill-in fields for email templates: {{key}} in a template is replaced with the customer's details. */
+/** The roof systems NC Farmer Roofing installs: printed as-is on the warranty certificate. */
+export const ROOF_SYSTEMS = ['CertainTeed Lifetime Architectural Shingle Roof System', 'JD Metal Standing Seam Metal Roof System'] as const;
+/** A job with no roof system chosen is a CertainTeed roof (so its warranty still goes out). */
+export const DEFAULT_ROOF_SYSTEM = ROOF_SYSTEMS[0];
+
 export const EMAIL_FIELDS = [
   { key: 'first_name', label: 'Homeowner first name', example: 'Bob' },
   { key: 'last_name', label: 'Homeowner last name', example: 'Smith' },
@@ -222,6 +227,9 @@ export const EMAIL_FIELDS = [
   { key: 'adjuster_name', label: 'Adjuster name', example: 'Alex Adjuster' },
   { key: 'adjuster_meeting', label: 'Adjuster meeting date and time', example: 'Wednesday, June 10 at 2:00 PM' },
   { key: 'build_date', label: 'Build date', example: 'Wednesday, July 1' },
+  { key: 'roof_system', label: 'Roof system', example: 'CertainTeed Lifetime Architectural Shingle Roof System' },
+  { key: 'certainteed', label: 'CertainTeed roof? Put text between {{#certainteed}} and {{/certainteed}} to include it only for CertainTeed roofs', example: 'yes' },
+  { key: 'jd_metal', label: 'JD Metal roof? Put text between {{#jd_metal}} and {{/jd_metal}} to include it only for JD Metal roofs', example: 'yes' },
   { key: 'job_value', label: 'Total job value', example: '$14,500.00' },
   { key: 'rep_name', label: 'Assigned rep name', example: 'Paxton Merriss' },
   { key: 'my_name', label: 'Your name (the sender)', example: 'Nicholas Falk' },
@@ -337,7 +345,7 @@ Attached is your Limited Lifetime Workmanship Warranty certificate for {{address
 
 If you ever notice a leak or anything that doesn't look right, just reply to this email or give us a call at {{company_phone}}, and we'll take care of you.
 
-NEW ROOF? REGISTER YOUR CERTAINTEED MANUFACTURER WARRANTY
+{{#certainteed}}NEW ROOF? REGISTER YOUR CERTAINTEED MANUFACTURER WARRANTY
 This part is only for a full roof replacement. If we did gutters, a repair or other work for you, you can skip it.
 
 Please register within 60 days of your roof installation:
@@ -350,7 +358,7 @@ Please register within 60 days of your roof installation:
 7. Under "Supporting Documents", upload your installation agreement.
 
 If you have any questions about registering, just contact us. We're happy to help.
-
+{{/certainteed}}
 If you were happy with your experience, a Google review would mean a lot to our small, locally owned business:
 https://g.page/r/CbNNOpmRDmDuEAE/review
 

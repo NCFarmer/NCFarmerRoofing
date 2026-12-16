@@ -34,10 +34,11 @@ export interface MergeContext {
   job: Job;
   rep: Pick<User, 'name'> | null;
   me: Pick<User, 'name' | 'email'>;
-  company: { companyName: string; companyPhone: string; companyWebsite: string; companyAddress: string };
+  company: { companyName: string; companyPhone: string; companyWebsite: string; companyAddress: string; roofSystemDefault?: string };
 }
 
 export function mergeValues(c: MergeContext): Record<EmailFieldKey, string> {
+  const roof = (c.job.roofSystem ?? '').trim() || (c.company.roofSystemDefault ?? '').trim();
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: tz() });
   return {
     first_name: c.contact.firstName,
@@ -57,6 +58,9 @@ export function mergeValues(c: MergeContext): Record<EmailFieldKey, string> {
     adjuster_name: c.job.adjusterName ?? '',
     adjuster_meeting: dateTime(c.job.adjusterMeetingDate),
     build_date: plainDate(c.job.buildDate),
+    roof_system: roof,
+    certainteed: /certainteed/i.test(roof) ? 'yes' : '',
+    jd_metal: /jd\s*metal/i.test(roof) ? 'yes' : '',
     job_value: c.job.totalValueCents === null ? '' : money(c.job.totalValueCents),
     rep_name: c.rep?.name ?? '',
     my_name: c.me.name,
@@ -76,7 +80,9 @@ export function mergeValues(c: MergeContext): Record<EmailFieldKey, string> {
  */
 export function fillTemplate(text: string, values: Record<string, string>) {
   const missing = new Set<string>();
-  const filled = text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (whole, key: string) => {
+  // {{#key}}…{{/key}}: kept only when the field has a value (e.g. a section just for CertainTeed roofs).
+  const sections = text.replace(/\{\{#([a-z_]+)\}\}([\s\S]*?)\{\{\/\1\}\}\n?/g, (whole, key: string, inner: string) => (key in values ? (values[key] ? inner : '') : whole));
+  const filled = sections.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (whole, key: string) => {
     if (!(key in values)) return whole;
     if (!values[key]) missing.add(FIELD_LABELS.get(key) ?? key);
     return values[key];

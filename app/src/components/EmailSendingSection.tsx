@@ -10,6 +10,7 @@ type Status = {
   templates: { id: number; name: string }[];
   stages: { stage: string; label: string; templateId: number | null; warranty: boolean }[];
   warrantyRoofSystem: string;
+  roofSystems: string[];
   recent: { id: number; jobId: number; stage: string; stageLabel: string; status: 'pending' | 'sent' | 'skipped' | 'failed'; detail: string | null; sendAfter: string; where: string }[];
 };
 
@@ -171,13 +172,19 @@ export function EmailSendingSection() {
           <form onSubmit={saveRoof} aria-label="Warranty certificate">
             <h3 className="text-sm font-semibold">Warranty certificate</h3>
             <p className="mb-2 text-sm text-slate-500">
-              Filled in for each job: the homeowner, the property, the day it reached Build complete, its roof system, the paid date, and signed Niko F and David M. Open it from a job&apos;s details. Used when a job&apos;s own &quot;Roof system&quot; is empty:
+              Filled in for each job: the homeowner, the property, the day it reached Build complete, its roof system, the paid date, and signed Niko F and David M. Open it from a job&apos;s details. Jobs where nobody picked a roof system get this one:
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[16rem] flex-1">
                 <Field label="Default roof system">
                   {(id) => (
-                    <input id={id} className={inputClass} value={roof ?? s.warrantyRoofSystem} onChange={(e) => setRoof(e.target.value)} placeholder="e.g. CertainTeed Landmark architectural shingles" />
+                    <select id={id} className={inputClass} value={roof ?? s.warrantyRoofSystem} onChange={(e) => setRoof(e.target.value)}>
+                      {s.roofSystems.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
                   )}
                 </Field>
               </div>

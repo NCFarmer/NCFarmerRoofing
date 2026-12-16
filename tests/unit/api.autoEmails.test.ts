@@ -5,6 +5,7 @@ import { autoEmails } from '../../server/db/schema';
 import { autoEmailTiming, sendDueAutoEmails } from '../../server/routes/autoEmails';
 import { contactBody, makeApp, OWNER, REP } from './helpers';
 import { pdfText } from './pdf-utils';
+import { fillTemplate } from '../../server/lib/mergeFields';
 
 /* Automatic emails when a job changes stage (Settings → Email sending). */
 
@@ -176,6 +177,14 @@ describe('automatic emails', () => {
   });
 });
 
+describe('email sections', () => {
+  it('{{#field}}…{{/field}} keeps the text only when the field has a value', () => {
+    const tpl = 'Hi.\n{{#certainteed}}Register at CertainTeed.\n{{/certainteed}}Bye {{first_name}}.';
+    expect(fillTemplate(tpl, { certainteed: 'yes', first_name: 'Al' }).text).toBe('Hi.\nRegister at CertainTeed.\nBye Al.');
+    expect(fillTemplate(tpl, { certainteed: '', first_name: 'Al' })).toEqual({ text: 'Hi.\nBye Al.', missing: [] });
+  });
+});
+
 describe('the warranty certificate', () => {
   const pdfOf = async (jobId: number, as = OWNER) => {
     const res = (await t.as(as).get(`/api/jobs/${jobId}/warranty.pdf`)).raw;
@@ -208,17 +217,7 @@ describe('the warranty certificate', () => {
     const s = (await t.as(OWNER).put('/api/settings/stage-emails', { stage: 'paid_in_full', templateId: await tplId('Your workmanship warranty') })).json;
     expect(s.stages.find((x: { stage: string }) => x.stage === 'paid_in_full').warranty).toBe(true); // on by default
 
-    // Without a roof system anywhere, it isn't sent, and the job says why.
-    const bare = await newJob({ firstName: 'Nora' });
-    await move(bare.jobId, 'build_complete');
-    await move(bare.jobId, 'paid_in_full');
-    const [skipped] = await sendDueAutoEmails(t.app.ctx, later());
-    expect(skipped.status).toBe('skipped');
-    expect(skipped.detail).toContain('the roof system');
-    expect(send).not.toHaveBeenCalled();
-
-    // The default roof system in Settings fills in for jobs without one.
-    expect((await t.as(OWNER).put('/api/settings/warranty', { roofSystem: 'CertainTeed Landmark architectural shingles' })).json.warrantyRoofSystem).toBe('CertainTeed Landmark architectural shingles');
+    // No roof system picked: it's a CertainTeed roof, and the email has the CertainTeed registration steps.
     const c = await newJob({ firstName: 'Paula' });
     await move(c.jobId, 'build_complete');
     await move(c.jobId, 'paid_in_full');
@@ -229,11 +228,32 @@ describe('the warranty certificate', () => {
     expect(mail.attachments).toHaveLength(1);
     expect(mail.attachments![0].contentType).toBe('application/pdf');
     expect(mail.attachments![0].filename).toMatch(/^Workmanship Warranty - .+\.pdf$/);
-    const text = await pdfText(mail.attachments![0].content);
+    expect(mail.text).toContain('REGISTER YOUR CERTAINTEED MANUFACTURER WARRANTY');
+    expect(mail.text).toContain('https://certainteed.my.site.com/Warranty/s/claimregistrationhome?language=en_US');
+    expect(mail.text).toContain('within 60 days');
+    expect(mail.text).not.toContain('{{');
+    const text = (await pdfText(mail.attachments![0].content)).replace(/\s+/g, ' ');
     expect(text).toContain('Paula Smith');
-    expect(text).toContain('CertainTeed Landmark architectural shingles');
+    expect(text).toContain('CertainTeed Lifetime Architectural Shingle Roof System');
     const docs = (await t.as(OWNER).get(`/api/jobs/${c.jobId}/documents`)).json;
     expect(docs).toMatchObject([{ type: 'warranty', mimeType: 'application/pdf' }]);
+
+    // A JD Metal roof: its own system on the certificate, and no CertainTeed steps in the email.
+    const metal = await newJob({ firstName: 'Mel' });
+    await t.as(OWNER).put(`/api/jobs/${metal.jobId}`, { roofSystem: 'JD Metal Standing Seam Metal Roof System' });
+    await move(metal.jobId, 'build_complete');
+    await move(metal.jobId, 'paid_in_full');
+    expect(await sendDueAutoEmails(t.app.ctx, later())).toMatchObject([{ status: 'sent' }]);
+    const metalMail = send.mock.calls[1][1];
+    expect(metalMail.text).toContain('Hey Mel!');
+    expect(metalMail.text).not.toContain('CERTAINTEED');
+    expect(metalMail.text).not.toContain('{{');
+    expect((await pdfText(metalMail.attachments![0].content)).replace(/\s+/g, ' ')).toContain('JD Metal Standing Seam Metal Roof System');
+
+    // The default can be switched to the other system, and only to one of the two.
+    expect((await t.as(OWNER).put('/api/settings/warranty', { roofSystem: 'Tin can' })).status).toBe(400);
+    expect((await t.as(OWNER).put('/api/settings/warranty', { roofSystem: 'JD Metal Standing Seam Metal Roof System' })).json.warrantyRoofSystem).toBe('JD Metal Standing Seam Metal Roof System');
+    await t.as(OWNER).put('/api/settings/warranty', { roofSystem: 'CertainTeed Lifetime Architectural Shingle Roof System' });
 
     // It can be turned off for a stage.
     const off = (await t.as(OWNER).put('/api/settings/stage-emails', { stage: 'paid_in_full', warranty: false })).json;

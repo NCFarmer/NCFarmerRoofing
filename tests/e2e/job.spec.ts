@@ -146,10 +146,10 @@ test('[A37] Job page › Roof system, View warranty certificate opens the filled
   await page.goto(`/jobs/${c.jobId}`);
   await openDetails(page);
   const form = page.getByRole('region', { name: 'Insurance details' });
-  await form.getByLabel('Roof system (manufacturer and product)').fill('CertainTeed Landmark, Weathered Wood');
+  await form.getByLabel('Roof system', { exact: true }).selectOption('JD Metal Standing Seam Metal Roof System');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form.getByTestId('save-state')).toHaveText('Saved');
-  expect((await api.job(c.jobId)).roofSystem).toBe('CertainTeed Landmark, Weathered Wood');
+  expect((await api.job(c.jobId)).roofSystem).toBe('JD Metal Standing Seam Metal Roof System');
   const link = form.getByTestId('warranty-link');
   await expect(link).toHaveAttribute('href', `/api/jobs/${c.jobId}/warranty.pdf`);
   await expect(link).toHaveAttribute('target', '_blank');
@@ -158,6 +158,6 @@ test('[A37] Job page › Roof system, View warranty certificate opens the filled
   expect(res.headers()['content-type']).toBe('application/pdf');
   const text = (await pdfText(Buffer.from(await res.body()))).replace(/\s+/g, ' ');
   expect(text).toContain('Wendy Warranty');
-  expect(text).toContain('CertainTeed Landmark, Weathered Wood');
+  expect(text).toContain('JD Metal Standing Seam Metal Roof System');
   expect(text).toContain('Niko F');
 });

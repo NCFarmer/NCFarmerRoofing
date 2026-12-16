@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
 import type { JobDetail } from '../types';
-import { BUILT_STAGES, JOB_TYPES, JOB_TYPE_LABELS, STAGE_LABELS, type Stage } from '../../../shared/constants';
+import { BUILT_STAGES, JOB_TYPES, JOB_TYPE_LABELS, ROOF_SYSTEMS, STAGE_LABELS, type Stage } from '../../../shared/constants';
 import { useMoveStage, useUsers } from '../hooks';
 import { directionsUrl, fmtDate, fmtDateTime, fmtMoney, daysLabel, localDay, telHref, fmtPhone } from '../format';
 import { StageSelect } from '../components/StageSelect';
@@ -254,9 +254,29 @@ function InsuranceSection({ job }: { job: JobDetail }) {
           </Field>
           {text('buildDate', 'Build date', 'date')}
           <div className="sm:col-span-2">
-            {text('roofSystem', 'Roof system (manufacturer and product)')}
+            <Field label="Roof system">
+              {(id) => (
+                <select
+                  id={id}
+                  disabled={!editable}
+                  className={inputClass}
+                  value={form.roofSystem}
+                  onChange={(e) => {
+                    setJustSaved(false);
+                    setForm({ ...form, roofSystem: e.target.value });
+                  }}
+                >
+                  <option value="">Not picked: the default roof system (Settings → Email sending)</option>
+                  {[...ROOF_SYSTEMS, ...(form.roofSystem && !(ROOF_SYSTEMS as readonly string[]).includes(form.roofSystem) ? [form.roofSystem] : [])].map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
             <p className="mt-1 text-xs text-slate-500">
-              Printed on the warranty certificate, e.g. CertainTeed Landmark architectural shingles, Weathered Wood.{' '}
+              Printed on the warranty certificate.{' '}
               {job.permissions.invoices && (
                 <a href={`/api/jobs/${job.id}/warranty.pdf`} target="_blank" rel="noreferrer" className="font-medium text-brand-800 underline" data-testid="warranty-link">
                   View warranty certificate

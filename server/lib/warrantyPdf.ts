@@ -46,7 +46,8 @@ export async function warrantyPdf(d: WarrantyData): Promise<Buffer> {
   const a = load();
   const doc = await PDFDocument.load(a.template);
   doc.registerFontkit(fontkit);
-  const text = await doc.embedFont(a.text); // whole: pdf-lib's subsetting drops letters from this font
+  // Whole (pdf-lib's subsetting drops letters from this font), and no ligatures so the text copies cleanly.
+  const text = await doc.embedFont(a.text, { features: { liga: false, clig: false } });
   const script = await doc.embedFont(a.script, { subset: true });
   const [p1, p2] = doc.getPages();
 
