@@ -2,6 +2,7 @@ import path from 'node:path';
 import { buildApp } from './app';
 import { mailConfigFromEnv } from './lib/mail';
 import { microsoftConfigFromEnv } from './lib/microsoft';
+import { startReportSchedule } from './routes/reports';
 
 const dataDir = path.resolve(process.env.DATA_DIR || './data');
 const port = Number(process.env.PORT || 3000);
@@ -28,3 +29,5 @@ process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
 await app.listen({ port, host });
+// Quarterly Excel reports: made by themselves right after each quarter ends.
+startReportSchedule(app.ctx, (m) => app.log.info(m));

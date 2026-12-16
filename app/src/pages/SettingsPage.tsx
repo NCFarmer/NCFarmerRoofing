@@ -5,7 +5,7 @@ import { api, errorText } from '../api';
 import { useSettings } from '../hooks';
 import { UsersAdmin } from '../components/UsersAdmin';
 import { EmailTemplatesAdmin } from '../components/EmailTemplatesAdmin';
-import { SheetsSection } from '../components/SheetsSection';
+import { ReportsSection } from '../components/ReportsSection';
 import { Badge, Button, ConfirmDialog, Field, Spinner, inputClass, useToast } from '../components/ui';
 
 function CompanySection() {
@@ -219,7 +219,7 @@ export function SettingsPage() {
 
       <PaymentsSection />
 
-      <SheetsSection />
+      <ReportsSection />
 
       <EmailTemplatesAdmin />
 

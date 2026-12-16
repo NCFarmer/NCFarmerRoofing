@@ -440,7 +440,22 @@ export const deposits = sqliteTable(
   (t) => [uniqueIndex('deposits_token').on(t.token), index('deposits_job').on(t.jobId)],
 );
 
+/** Quarterly Excel reports, made automatically when a quarter ends (or by an owner). One per quarter. */
+export const reports = sqliteTable(
+  'reports',
+  {
+    ...base,
+    /** "2026-Q4" */
+    period: text('period').notNull(),
+    fileKey: text('file_key').notNull(),
+    size: integer('size').notNull(),
+    madeAt: text('made_at').notNull(),
+  },
+  (t) => [uniqueIndex('reports_period').on(t.period)],
+);
+
 export type User = typeof users.$inferSelect;
+export type Report = typeof reports.$inferSelect;
 export type Issue = typeof issues.$inferSelect;
 export type Deposit = typeof deposits.$inferSelect;
 export type Session = typeof sessions.$inferSelect;

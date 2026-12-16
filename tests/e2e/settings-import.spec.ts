@@ -227,39 +227,30 @@ test('[A14] Import › Back to mapping and Start over', async ({ page, signIn })
   await expect(page.getByText('Choose CSV file')).toBeVisible();
 });
 
-test('[A35] Settings › Live spreadsheet: Turn on, Copy for Google Sheets, Copy link, Include phone numbers, Make new links, Turn off', async ({ page, signIn, api, context, request }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => undefined);
-  await withLock('sheets', async () => {
+
+test('[A35] Settings › Quarterly reports: Download this quarter so far, Make report for an earlier quarter, Download, Make again', async ({ page, signIn }) => {
+  await withLock('reports', async () => {
     await signIn(OWNER);
     await page.goto('/settings');
-    const section = page.getByRole('region', { name: 'Live spreadsheet' });
-    await expect(section.getByRole('button', { name: /Turn on spreadsheet links|Make new links/ })).toBeVisible();
-    if (await section.getByRole('button', { name: 'Turn off' }).isVisible()) {
-      await section.getByRole('button', { name: 'Turn off' }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Turn off' }).click();
+    const section = page.getByRole('region', { name: 'Quarterly reports' });
+    const [now] = await Promise.all([page.waitForEvent('download'), section.getByRole('link', { name: 'Download this quarter so far' }).click()]);
+    expect(now.suggestedFilename()).toMatch(/^NC Farmer Roofing Q\d \d{4} report \(to \d{4}-\d{2}-\d{2}\)\.xlsx$/);
+    const buf = fs.readFileSync(await now.path());
+    expect(buf.subarray(0, 2).toString()).toBe('PK');
+
+    const picker = section.getByLabel('Earlier quarter');
+    if (await picker.count()) {
+      const value = await picker.locator('option').nth(1).getAttribute('value');
+      await picker.selectOption(value!);
+      await section.getByRole('button', { name: 'Make report' }).click();
+      await expect(page.getByText(/report made$/)).toBeVisible();
     }
-    await section.getByRole('button', { name: 'Turn on spreadsheet links' }).click();
-    await expect(section.getByTestId('sheet-link')).toHaveCount(5);
-    await expect(section.getByTestId('sheet-link').nth(1)).toContainText('Jobs: every job');
-    await section.getByTestId('sheet-link').nth(1).getByRole('button', { name: 'Copy for Google Sheets' }).click();
-    await expect(page.getByText('Google Sheets formula copied')).toBeVisible();
-
-    const first = await api.json<{ links: { sheet: string; url: string }[] }>('get', '/api/settings/sheets');
-    const jobsUrl = new URL(first.links.find((l) => l.sheet === 'jobs')!.url).pathname;
-    const res = await request.get(jobsUrl); // no sign-in, like Google
-    expect(res.status()).toBe(200);
-    expect(await res.text()).toMatch(/^Job ID,Contact ID,Homeowner/);
-
-    await section.getByLabel(/Include homeowner phone numbers/).check();
-    await expect.poll(async () => (await api.json('get', '/api/settings/sheets')).contactInfo).toBe(true);
-    await section.getByLabel(/Include homeowner phone numbers/).uncheck();
-
-    await section.getByRole('button', { name: 'Make new links' }).click();
-    await page.getByRole('dialog', { name: 'Make new spreadsheet links?' }).getByRole('button', { name: 'Make new links' }).click();
-    await expect.poll(async () => (await request.get(jobsUrl)).status()).toBe(404);
-
-    await section.getByRole('button', { name: 'Turn off' }).click();
-    await page.getByRole('dialog', { name: 'Turn off spreadsheet links?' }).getByRole('button', { name: 'Turn off' }).click();
-    await expect(section.getByRole('button', { name: 'Turn on spreadsheet links' })).toBeVisible();
+    const row = section.getByTestId('report-row').first();
+    await expect(row).toBeVisible();
+    const label = (await row.locator('span.font-semibold').textContent())!;
+    const [past] = await Promise.all([page.waitForEvent('download'), row.getByRole('link', { name: 'Download' }).click()]);
+    expect(past.suggestedFilename()).toBe(`NC Farmer Roofing ${label} report.xlsx`);
+    await row.getByRole('button', { name: 'Make again' }).click();
+    await expect(page.getByText(`${label} report made again with today's data`)).toBeVisible();
   });
 });
