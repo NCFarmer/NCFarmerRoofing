@@ -12,6 +12,7 @@ import { PhotosTab } from '../components/PhotosTab';
 import { FilesTab } from '../components/FilesTab';
 import { NotesTab } from '../components/NotesTab';
 import { InvoicesTab } from './InvoicePage';
+import { EstimatesTab } from './EstimatePage';
 import { EmailDialog } from '../components/EmailDialog';
 import { useUpdateParams } from '../useUpdateParams';
 import { CrewJobView, IssuesPanel } from './CrewPages';
@@ -361,7 +362,7 @@ export function JobPage() {
   const jobId = Number(id);
   const [params] = useSearchParams();
   const updateParams = useUpdateParams();
-  const requested = (['photos', 'notes', 'files', 'invoices', 'history'] as const).find((t) => t === params.get('tab')) ?? 'photos';
+  const requested = (['photos', 'notes', 'files', 'estimates', 'invoices', 'history'] as const).find((t) => t === params.get('tab')) ?? 'photos';
   const qc = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
@@ -375,7 +376,7 @@ export function JobPage() {
   if (q.error || !q.data) return <ErrorBox error={q.error} />;
   const job = q.data;
   if (user.role === 'crew') return <CrewJobView job={job} />;
-  const tab = requested === 'invoices' && !job.permissions.invoices ? 'photos' : requested;
+  const tab = (requested === 'invoices' || requested === 'estimates') && !job.permissions.invoices ? 'photos' : requested;
   const name = `${job.contact.firstName} ${job.contact.lastName}`.trim();
 
   const refresh = async () => {
@@ -509,12 +510,13 @@ export function JobPage() {
               ['photos', 'Photos'],
               ['notes', 'Notes'],
               ['files', 'Files'],
+              ['estimates', 'Estimates'],
               ['invoices', 'Invoices'],
               ['history', 'History'],
             ] as const
           )
             // Invoices: owners, office and the assigned rep only.
-            .filter(([key]) => key !== 'invoices' || job.permissions.invoices)
+            .filter(([key]) => (key !== 'invoices' && key !== 'estimates') || job.permissions.invoices)
             .map(([key, label]) => (
             <button
               key={key}
@@ -532,6 +534,7 @@ export function JobPage() {
           {tab === 'photos' && <PhotosTab job={job} />}
           {tab === 'notes' && <NotesTab job={job} />}
           {tab === 'files' && <FilesTab job={job} />}
+          {tab === 'estimates' && <EstimatesTab job={job} />}
           {tab === 'invoices' && <InvoicesTab job={job} />}
           {tab === 'history' && <HistoryList job={job} />}
         </div>

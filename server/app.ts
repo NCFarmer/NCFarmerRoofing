@@ -27,6 +27,7 @@ import { crewRoutes } from './routes/crew';
 import { reportRoutes } from './routes/reports';
 import { autoEmailRoutes } from './routes/autoEmails';
 import { warrantyRoutes } from './routes/warranty';
+import { estimateRoutes } from './routes/estimates';
 import { registerCrewGuard } from './lib/crew';
 import { emailRoutes } from './routes/email';
 import { microsoftRoutes } from './routes/microsoft';
@@ -96,6 +97,7 @@ export async function buildApp(opts: BuildOptions) {
   reportRoutes(app, ctx);
   autoEmailRoutes(app, ctx);
   warrantyRoutes(app, ctx);
+  estimateRoutes(app, ctx);
   emailRoutes(app, ctx);
   microsoftRoutes(app, ctx);
 

@@ -441,6 +441,45 @@ export const deposits = sqliteTable(
   (t) => [uniqueIndex('deposits_token').on(t.token), index('deposits_job').on(t.jobId)],
 );
 
+/**
+ * Estimates sent to homeowners to sign online. Items are JSON ({ title, description, amountCents }[]).
+ * draft (being written) -> sent (link emailed or copied) -> signed (homeowner signed; the signed PDF
+ * is in the job's Files) or void. The signature is a PNG (base64) kept for the signed copy.
+ */
+export const estimates = sqliteTable(
+  'estimates',
+  {
+    ...base,
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull(),
+    template: text('template').notNull(),
+    title: text('title').notNull(),
+    items: text('items').notNull().default('[]'),
+    notes: text('notes'),
+    color: text('color'),
+    repId: integer('rep_id').references(() => users.id, { onDelete: 'set null' }),
+    createdById: integer('created_by_id')
+      .notNull()
+      .references(() => users.id),
+    status: text('status', { enum: ['draft', 'sent', 'signed', 'void'] }).notNull().default('draft'),
+    token: text('token').notNull(),
+    sentAt: text('sent_at'),
+    sentTo: text('sent_to'),
+    viewedAt: text('viewed_at'),
+    signedAt: text('signed_at'),
+    signedName: text('signed_name'),
+    signedEmail: text('signed_email'),
+    signedIp: text('signed_ip'),
+    signedUa: text('signed_ua'),
+    signature: text('signature'),
+    signedDocumentId: integer('signed_document_id').references(() => documents.id, { onDelete: 'set null' }),
+  },
+  (t) => [uniqueIndex('estimates_token').on(t.token), uniqueIndex('estimates_number').on(t.number), index('estimates_job').on(t.jobId)],
+);
+export type Estimate = typeof estimates.$inferSelect;
+
 /** Quarterly Excel reports, made automatically when a quarter ends (or by an owner). One per quarter. */
 export const reports = sqliteTable(
   'reports',

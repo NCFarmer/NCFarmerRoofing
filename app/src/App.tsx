@@ -18,6 +18,7 @@ import { RevenuePage } from './pages/RevenuePage';
 import { MapPage } from './pages/MapPage';
 import { RemindersPage } from './pages/RemindersPage';
 import { InvoicePage } from './pages/InvoicePage';
+import { EstimatePage } from './pages/EstimatePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ImportPage } from './pages/ImportPage';
 import { PublicGallery } from './pages/PublicGallery';
@@ -118,6 +119,7 @@ function SignedInApp() {
           <Route path="/jobs/:id" element={<JobPage />} />
           <Route path="/jobs/:id/report" element={<ReportBuilderPage />} />
           <Route path="/jobs/:id/invoices/:invoiceId" element={<InvoicePage />} />
+          <Route path="/jobs/:id/estimates/:estimateId" element={<EstimatePage />} />
           <Route path="/revenue" element={<RevenuePage />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/reminders" element={<RemindersPage />} />
