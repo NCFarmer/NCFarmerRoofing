@@ -30,7 +30,8 @@ test('[R57] Job page › Notes tab: @ suggestions, Add note, mention highlighted
   await box.fill('Adjuster coming Friday. ');
   await box.pressSequentially('@pa');
   const list = page.getByRole('listbox', { name: 'People' });
-  await expect(list.getByRole('option')).toHaveText(['Paxton Merriss@paxton']);
+  // First match (other test users with random names can match too).
+  await expect(list.getByRole('option').first()).toHaveText('Paxton Merriss@paxton');
   // Keyboard works too: Enter picks the highlighted person.
   await box.press('Enter');
   await expect(box).toHaveValue('Adjuster coming Friday. @paxton ');

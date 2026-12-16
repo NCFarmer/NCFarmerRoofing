@@ -4,6 +4,7 @@ import { mailTransport } from '../../server/lib/mail';
 import { autoEmails } from '../../server/db/schema';
 import { autoEmailTiming, sendDueAutoEmails } from '../../server/routes/autoEmails';
 import { contactBody, makeApp, OWNER, REP } from './helpers';
+import { pdfText } from './pdf-utils';
 
 /* Automatic emails when a job changes stage (Settings → Email sending). */
 
@@ -172,5 +173,70 @@ describe('automatic emails', () => {
     const c = await newJob();
     await move(c.jobId, 'agreement_signed');
     expect(rows(c.jobId)).toHaveLength(0);
+  });
+});
+
+describe('the warranty certificate', () => {
+  const pdfOf = async (jobId: number, as = OWNER) => {
+    const res = (await t.as(as).get(`/api/jobs/${jobId}/warranty.pdf`)).raw;
+    return { status: res.statusCode, type: String(res.headers['content-type']), body: res.rawPayload as Buffer };
+  };
+
+  it('is filled in for the job and signed, for owners, office and the job\'s rep', async () => {
+    const c = await newJob({ firstName: 'Sarah', lastName: 'Johnson', street: '4512 Oak Hollow Dr', zip: '27610' });
+    await t.as(OWNER).put(`/api/jobs/${c.jobId}`, { roofSystem: 'CertainTeed Landmark, Weathered Wood', paidInFull: true, paidAt: '2026-12-01' });
+    await move(c.jobId, 'build_complete');
+    const crew = (await t.as(OWNER).post('/api/users', { name: 'Cal Crew', role: 'crew' })).json.id;
+    expect((await pdfOf(c.jobId, crew)).status).toBe(403);
+    const r = await pdfOf(c.jobId, REP);
+    expect(r.status).toBe(200);
+    expect(r.type).toBe('application/pdf');
+    const text = (await pdfText(r.body)).replace(/\s+/g, ' ');
+    expect(text).toContain('Sarah Johnson');
+    expect(text).toContain('4512 Oak Hollow Dr, Raleigh, NC 27610');
+    expect(text).toContain('CertainTeed Landmark, Weathered Wood');
+    expect(text).toContain('December 1, 2026'); // issued on the paid date
+    expect(text).toMatch(new RegExp(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }))); // built today
+    expect(text).toContain('Niko F');
+    expect(text).toContain('David M');
+    expect(text).toContain('$85');
+    expect(text).not.toContain('$275');
+  });
+
+  it('goes out with the Paid in full / Closed email, and is saved in the job\'s files', async () => {
+    const send = vi.spyOn(mailTransport, 'send').mockResolvedValue({} as never);
+    const s = (await t.as(OWNER).put('/api/settings/stage-emails', { stage: 'paid_in_full', templateId: await tplId('Your workmanship warranty') })).json;
+    expect(s.stages.find((x: { stage: string }) => x.stage === 'paid_in_full').warranty).toBe(true); // on by default
+
+    // Without a roof system anywhere, it isn't sent, and the job says why.
+    const bare = await newJob({ firstName: 'Nora' });
+    await move(bare.jobId, 'build_complete');
+    await move(bare.jobId, 'paid_in_full');
+    const [skipped] = await sendDueAutoEmails(t.app.ctx, later());
+    expect(skipped.status).toBe('skipped');
+    expect(skipped.detail).toContain('the roof system');
+    expect(send).not.toHaveBeenCalled();
+
+    // The default roof system in Settings fills in for jobs without one.
+    expect((await t.as(OWNER).put('/api/settings/warranty', { roofSystem: 'CertainTeed Landmark architectural shingles' })).json.warrantyRoofSystem).toBe('CertainTeed Landmark architectural shingles');
+    const c = await newJob({ firstName: 'Paula' });
+    await move(c.jobId, 'build_complete');
+    await move(c.jobId, 'paid_in_full');
+    expect(await sendDueAutoEmails(t.app.ctx, later())).toMatchObject([{ status: 'sent' }]);
+    const mail = send.mock.calls[0][1];
+    expect(mail.subject).toBe('Your NC Farmer Roofing workmanship warranty');
+    expect(mail.text).toContain('Hey Paula!');
+    expect(mail.attachments).toHaveLength(1);
+    expect(mail.attachments![0].contentType).toBe('application/pdf');
+    expect(mail.attachments![0].filename).toMatch(/^Workmanship Warranty - .+\.pdf$/);
+    const text = await pdfText(mail.attachments![0].content);
+    expect(text).toContain('Paula Smith');
+    expect(text).toContain('CertainTeed Landmark architectural shingles');
+    const docs = (await t.as(OWNER).get(`/api/jobs/${c.jobId}/documents`)).json;
+    expect(docs).toMatchObject([{ type: 'warranty', mimeType: 'application/pdf' }]);
+
+    // It can be turned off for a stage.
+    const off = (await t.as(OWNER).put('/api/settings/stage-emails', { stage: 'paid_in_full', warranty: false })).json;
+    expect(off.stages.find((x: { stage: string }) => x.stage === 'paid_in_full')).toMatchObject({ warranty: false, templateId: expect.any(Number) });
   });
 });

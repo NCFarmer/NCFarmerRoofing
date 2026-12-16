@@ -31,6 +31,7 @@ type InsuranceForm = {
   adjusterMeetingDate: string;
   claimDecision: string;
   buildDate: string;
+  roofSystem: string;
   crewUserIds: number[];
   acvReceived: boolean;
   depreciationReceived: boolean;
@@ -62,6 +63,7 @@ function formFrom(j: JobDetail): InsuranceForm {
     adjusterMeetingDate: toLocalInput(j.adjusterMeetingDate),
     claimDecision: j.claimDecision ?? '',
     buildDate: j.buildDate ?? '',
+    roofSystem: j.roofSystem ?? '',
     crewUserIds: j.crewUserIds,
     acvReceived: j.acvReceived,
     depreciationReceived: j.depreciationReceived,
@@ -251,6 +253,17 @@ function InsuranceSection({ job }: { job: JobDetail }) {
             )}
           </Field>
           {text('buildDate', 'Build date', 'date')}
+          <div className="sm:col-span-2">
+            {text('roofSystem', 'Roof system (manufacturer and product)')}
+            <p className="mt-1 text-xs text-slate-500">
+              Printed on the warranty certificate, e.g. CertainTeed Landmark architectural shingles, Weathered Wood.{' '}
+              {job.permissions.invoices && (
+                <a href={`/api/jobs/${job.id}/warranty.pdf`} target="_blank" rel="noreferrer" className="font-medium text-brand-800 underline" data-testid="warranty-link">
+                  View warranty certificate
+                </a>
+              )}
+            </p>
+          </div>
         </div>
         {crewOptions.length > 0 && (
           <fieldset>

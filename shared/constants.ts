@@ -99,6 +99,7 @@ export const DOC_TYPES = [
   'permit',
   'material_order',
   'invoice',
+  'warranty',
   'other',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -110,6 +111,7 @@ export const DOC_TYPE_LABELS: Record<DocType, string> = {
   permit: 'Permit',
   material_order: 'Material order',
   invoice: 'Invoice',
+  warranty: 'Warranty certificate',
   other: 'Other',
 };
 
@@ -318,6 +320,41 @@ https://g.page/r/CbNNOpmRDmDuEAE/review
 If you ever have any questions or need anything in the future, please don’t hesitate to reach out. We stand behind our work and are always happy to help!
 
 Thank you again for supporting our local business!
+
+NC Farmer Roofing LLC
+CertainTeed ShingleMaster Certified Contractor
+NCFarmerRoofing.com`,
+  },
+  {
+    // Sent with the warranty certificate attached (Settings → Email sending → Paid in full / Closed).
+    name: 'Your workmanship warranty',
+    subject: 'Your NC Farmer Roofing workmanship warranty',
+    body: `Hey {{first_name}}!
+
+Congratulations on your new roof, and thank you again for choosing NC Farmer Roofing!
+
+Attached is your Limited Lifetime Workmanship Warranty certificate for {{address}}. Please keep it with your home records. It covers our workmanship for as long as you own your home, and it can be transferred one time if you sell.
+
+If you ever notice a leak or anything that doesn't look right, just reply to this email or give us a call at {{company_phone}}, and we'll take care of you.
+
+NEW ROOF? REGISTER YOUR CERTAINTEED MANUFACTURER WARRANTY
+This part is only for a full roof replacement. If we did gutters, a repair or other work for you, you can skip it.
+
+Please register within 60 days of your roof installation:
+1. Go to https://certainteed.my.site.com/Warranty/s/claimregistrationhome?language=en_US
+2. Click "Register Product".
+3. Type in your information.
+4. Type in your address.
+5. Choose "Landmark 50".
+6. Choose "Full roof replacement".
+7. Under "Supporting Documents", upload your installation agreement.
+
+If you have any questions about registering, just contact us. We're happy to help.
+
+If you were happy with your experience, a Google review would mean a lot to our small, locally owned business:
+https://g.page/r/CbNNOpmRDmDuEAE/review
+
+Thank you for supporting our local business!
 
 NC Farmer Roofing LLC
 CertainTeed ShingleMaster Certified Contractor

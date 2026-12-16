@@ -8,7 +8,8 @@ import { Badge, Button, ConfirmDialog, Field, Spinner, inputClass, useToast } fr
 type Status = {
   mailbox: { connected: boolean; email: string | null; from: string | null; name: string | null; host: string | null; port: number | null; fromServer: boolean };
   templates: { id: number; name: string }[];
-  stages: { stage: string; label: string; templateId: number | null }[];
+  stages: { stage: string; label: string; templateId: number | null; warranty: boolean }[];
+  warrantyRoofSystem: string;
   recent: { id: number; jobId: number; stage: string; stageLabel: string; status: 'pending' | 'sent' | 'skipped' | 'failed'; detail: string | null; sendAfter: string; where: string }[];
 };
 
@@ -27,6 +28,7 @@ export function EmailSendingSection() {
   const [host, setHost] = useState('smtp.ionos.com');
   const [port, setPort] = useState('587');
   const [busy, setBusy] = useState(false);
+  const [roof, setRoof] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const s = q.data;
 
@@ -53,6 +55,27 @@ export function EmailSendingSection() {
       save(await api.del<Status>('/api/settings/mailbox'));
       setConfirm(false);
       toast('Mailbox disconnected. Automatic emails stop.');
+    } catch (err) {
+      toast(errorText(err), 'error');
+    }
+  };
+  const attach = async (stage: string, warranty: boolean) => {
+    // Ticks at once; the saved settings replace it when they come back.
+    qc.setQueryData<Status>(['email-sending'], (old) => old && { ...old, stages: old.stages.map((x) => (x.stage === stage ? { ...x, warranty } : x)) });
+    try {
+      save(await api.put<Status>('/api/settings/stage-emails', { stage, warranty }));
+      toast(warranty ? 'The warranty certificate will be attached' : 'The warranty certificate won\'t be attached');
+    } catch (err) {
+      void qc.invalidateQueries({ queryKey: ['email-sending'] });
+      toast(errorText(err), 'error');
+    }
+  };
+  const saveRoof = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      save(await api.put<Status>('/api/settings/warranty', { roofSystem: roof ?? '' }));
+      setRoof(null);
+      toast('Default roof system saved');
     } catch (err) {
       toast(errorText(err), 'error');
     }
@@ -134,10 +157,35 @@ export function EmailSendingSection() {
                       </option>
                     ))}
                   </select>
+                  {(st.templateId !== null || st.warranty) && (
+                    <label className="flex basis-full items-center gap-2 text-xs text-slate-600 sm:justify-end">
+                      <input type="checkbox" className="h-4 w-4" checked={st.warranty} onChange={(e) => void attach(st.stage, e.target.checked)} aria-label={`Attach the warranty certificate to the ${st.label} email`} />
+                      Attach the warranty certificate (PDF, filled in for the job and signed)
+                    </label>
+                  )}
                 </li>
               ))}
             </ul>
           </div>
+
+          <form onSubmit={saveRoof} aria-label="Warranty certificate">
+            <h3 className="text-sm font-semibold">Warranty certificate</h3>
+            <p className="mb-2 text-sm text-slate-500">
+              Filled in for each job: the homeowner, the property, the day it reached Build complete, its roof system, the paid date, and signed Niko F and David M. Open it from a job&apos;s details. Used when a job&apos;s own &quot;Roof system&quot; is empty:
+            </p>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-[16rem] flex-1">
+                <Field label="Default roof system">
+                  {(id) => (
+                    <input id={id} className={inputClass} value={roof ?? s.warrantyRoofSystem} onChange={(e) => setRoof(e.target.value)} placeholder="e.g. CertainTeed Landmark architectural shingles" />
+                  )}
+                </Field>
+              </div>
+              <Button type="submit" disabled={roof === null}>
+                Save
+              </Button>
+            </div>
+          </form>
 
           {s.recent.length > 0 && (
             <div>

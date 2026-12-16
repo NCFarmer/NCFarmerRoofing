@@ -102,6 +102,7 @@ export const jobs = sqliteTable(
     claimDecision: text('claim_decision', { enum: ['approved', 'denied'] }),
     deniedAction: text('denied_action', { enum: ['re-inspection', 'appeal', 'lost'] }),
     buildDate: text('build_date'),
+    roofSystem: text('roof_system'), // for the warranty certificate, e.g. "CertainTeed Landmark, Weathered Wood"
     // JSON array of user ids.
     crewUserIds: text('crew_user_ids').notNull().default('[]'),
     acvReceived: integer('acv_received', { mode: 'boolean' }).notNull().default(false),

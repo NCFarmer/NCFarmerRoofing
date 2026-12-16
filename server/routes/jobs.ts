@@ -14,7 +14,7 @@ import { CREW_STAGES, SOLD_STAGES } from '../../shared/constants';
 import { crewIds, isCrewBuild } from '../lib/crew';
 
 const DATE_FIELDS = ['inspectionDate', 'dateOfLoss', 'adjusterMeetingDate', 'buildDate'] as const;
-const TEXT_FIELDS = ['insuranceCompany', 'claimNumber', 'adjusterName', 'adjusterPhone'] as const;
+const TEXT_FIELDS = ['insuranceCompany', 'claimNumber', 'adjusterName', 'adjusterPhone', 'roofSystem'] as const;
 const BOOL_FIELDS = ['acvReceived', 'depreciationReceived', 'paidInFull'] as const;
 
 export function jobRoutes(app: FastifyInstance, { db, storage }: Ctx) {

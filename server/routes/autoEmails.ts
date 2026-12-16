@@ -10,6 +10,9 @@ import { fillTemplate, mergeValues } from '../lib/mergeFields';
 import { mailTransport, type MailConfig } from '../lib/mail';
 import { companyInfo, getSetting, setSetting } from './settings';
 import { logEmail, mailConfig } from './email';
+import { saveDocument } from './documents';
+import { warrantyFor } from './warranty';
+import { warrantyPdf } from '../lib/warrantyPdf';
 import { STAGES, STAGE_LABELS, type Stage } from '../../shared/constants';
 
 /*
@@ -41,6 +44,16 @@ export function stageEmailMap(ctx: Ctx): Partial<Record<Stage, number>> {
     return v && typeof v === 'object' ? v : {};
   } catch {
     return {};
+  }
+}
+
+/** Stages whose automatic email carries the warranty certificate. Paid in full / Closed unless changed. */
+export function warrantyStages(ctx: Ctx): Stage[] {
+  try {
+    const v = JSON.parse(getSetting(ctx.db, 'warrantyStages') ?? '["paid_in_full"]');
+    return Array.isArray(v) ? v.filter((s): s is Stage => AUTO_STAGES.includes(s)) : [];
+  } catch {
+    return ['paid_in_full'];
   }
 }
 
@@ -107,15 +120,29 @@ async function sendOne(ctx: Ctx, row: AutoEmail): Promise<{ status: AutoEmail['s
   const missing = [...new Set([...subject.missing, ...body.missing])];
   if (missing.length) return skip(`"${tpl.name}" uses ${missing.join(', ')}, which ${missing.length === 1 ? 'is' : 'are'} empty on this job. Fill ${missing.length === 1 ? 'it' : 'them'} in and send the email from the job.`);
 
+  let warranty: { fileName: string; pdf: Buffer } | null = null;
+  if (warrantyStages(ctx).includes(row.stage)) {
+    const w = warrantyFor(db, job.id);
+    if (w.missing.length) return skip(`the warranty certificate needs ${w.missing.join(' and ')}. Fill that in, then send the warranty from the job.`);
+    warranty = { fileName: w.fileName, pdf: await warrantyPdf(w.data) };
+  }
+
   try {
-    await mailTransport.send(config, { to, subject: subject.text, text: body.text, replyTo: rep?.email ?? undefined });
+    await mailTransport.send(config, {
+      to,
+      subject: subject.text,
+      text: body.text,
+      replyTo: rep?.email ?? undefined,
+      attachments: warranty ? [{ filename: warranty.fileName, content: warranty.pdf, contentType: 'application/pdf' }] : undefined,
+    });
   } catch (err) {
     const why = `the mail server didn't accept it (${(err as Error).message}).`;
     note(`Automatic "${label}" email FAILED: ${why} Send it from the job instead.`);
     return { status: 'failed', detail: why };
   }
   logEmail(db, { contactId: contact.id, jobId: job.id, to, subject: subject.text, body: body.text, via: 'auto', templateName: tpl.name, sentById: rep?.id ?? row.movedById });
-  note(`Automatic email sent to ${to}: "${subject.text}" (${tpl.name}).`);
+  if (warranty) await saveDocument(ctx, job.id, 'warranty', warranty.fileName, 'application/pdf', warranty.pdf, rep?.id ?? row.movedById);
+  note(`Automatic email sent to ${to}: "${subject.text}" (${tpl.name})${warranty ? ', with the warranty certificate attached (saved in Files)' : ''}.`);
   return { status: 'sent', detail: `Sent to ${to}` };
 }
 
@@ -141,6 +168,7 @@ export function autoEmailRoutes(app: FastifyInstance, ctx: Ctx) {
     const fromSettings = !!getSetting(db, 'mailboxUser') && !!getSetting(db, 'mailboxPass');
     const m = mailConfig(ctx);
     const map = stageEmailMap(ctx);
+    const warranties = warrantyStages(ctx);
     const recent = db.select().from(autoEmails).orderBy(desc(autoEmails.id)).limit(15).all();
     return {
       mailbox: {
@@ -158,7 +186,8 @@ export function autoEmailRoutes(app: FastifyInstance, ctx: Ctx) {
         .from(emailTemplates)
         .all()
         .sort((a, b) => a.name.localeCompare(b.name)),
-      stages: AUTO_STAGES.map((s) => ({ stage: s, label: STAGE_LABELS[s], templateId: map[s] ?? null })),
+      stages: AUTO_STAGES.map((s) => ({ stage: s, label: STAGE_LABELS[s], templateId: map[s] ?? null, warranty: warranties.includes(s) })),
+      warrantyRoofSystem: getSetting(db, 'warrantyRoofSystem') ?? '',
       recent: recent.map((r) => {
         let where = '';
         try {
@@ -208,11 +237,25 @@ export function autoEmailRoutes(app: FastifyInstance, ctx: Ctx) {
     return status();
   });
 
+  app.put('/api/settings/warranty', async (req) => {
+    requireRole(req, 'owner');
+    const roofSystem = String(((req.body ?? {}) as { roofSystem?: unknown }).roofSystem ?? '').trim().slice(0, 200);
+    setSetting(db, 'warrantyRoofSystem', roofSystem || null);
+    return status();
+  });
+
   app.put('/api/settings/stage-emails', async (req) => {
     requireRole(req, 'owner');
-    const b = (req.body ?? {}) as { stage?: unknown; templateId?: unknown };
+    const b = (req.body ?? {}) as { stage?: unknown; templateId?: unknown; warranty?: unknown };
     const stage = AUTO_STAGES.find((s) => s === b.stage);
     if (!stage) throw badRequest('Pick a stage.');
+    if ('warranty' in b) {
+      const set = new Set(warrantyStages(ctx));
+      if (b.warranty) set.add(stage);
+      else set.delete(stage);
+      setSetting(db, 'warrantyStages', JSON.stringify([...set]));
+      if (!('templateId' in b)) return status();
+    }
     const map = stageEmailMap(ctx);
     if (b.templateId === null || b.templateId === '' || b.templateId === undefined) delete map[stage];
     else {

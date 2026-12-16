@@ -23,6 +23,8 @@ export function openDb(dataDir: string, migrationsDir: string): DB {
   return db;
 }
 
+const LATER_TEMPLATES = ['Your workmanship warranty'];
+
 function seed(db: DB) {
   const existing = db.select({ id: schema.users.id }).from(schema.users).limit(1).all();
   if (existing.length === 0) {
@@ -34,6 +36,15 @@ function seed(db: DB) {
   if (!seeded) {
     db.insert(schema.emailTemplates).values(STARTER_EMAIL_TEMPLATES.map((t) => ({ ...t }))).run();
     db.insert(schema.settings).values({ key: 'emailTemplatesSeeded', value: new Date().toISOString() }).run();
+    for (const name of LATER_TEMPLATES) db.insert(schema.settings).values({ key: `emailTemplateAdded:${name}`, value: new Date().toISOString() }).run();
+  }
+  // Starter templates added after a CRM was set up: added once (not again if an owner deletes them).
+  for (const name of LATER_TEMPLATES) {
+    const key = `emailTemplateAdded:${name}`;
+    if (db.select().from(schema.settings).where(eq(schema.settings.key, key)).get()) continue;
+    const t = STARTER_EMAIL_TEMPLATES.find((x) => x.name === name)!;
+    db.insert(schema.emailTemplates).values({ ...t }).run();
+    db.insert(schema.settings).values({ key, value: new Date().toISOString() }).run();
   }
   // Company details for the header, reports and invoices: filled in wherever still empty.
   const saved = new Map(db.select().from(schema.settings).all().map((r) => [r.key, r.value]));

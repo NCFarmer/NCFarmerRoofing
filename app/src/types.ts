@@ -131,6 +131,7 @@ export interface JobDetail {
   claimDecision: 'approved' | 'denied' | null;
   deniedAction: 're-inspection' | 'appeal' | 'lost' | null;
   buildDate: string | null;
+  roofSystem: string | null;
   crewUserIds: number[];
   acvReceived: boolean;
   depreciationReceived: boolean;

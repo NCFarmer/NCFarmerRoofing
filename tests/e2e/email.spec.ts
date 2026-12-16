@@ -301,6 +301,24 @@ test.describe('automatic emails', () => {
     await page.reload();
     await expect(section.getByLabel('Email when a job moves to Agreement signed')).not.toHaveValue('');
 
+    // Paid in full / Closed: the warranty email, with the certificate attached (on by default).
+    await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith('/api/settings/stage-emails') && r.ok()),
+      section.getByLabel('Email when a job moves to Paid in full / Closed').selectOption({ label: 'Your workmanship warranty' }),
+    ]);
+    const attach = section.getByLabel('Attach the warranty certificate to the Paid in full / Closed email');
+    await expect(attach).toBeChecked();
+    await attach.click();
+    await expect(page.getByText("The warranty certificate won't be attached")).toBeVisible();
+    await expect(attach).not.toBeChecked();
+    await attach.click();
+    await expect(attach).toBeChecked();
+    await expect(page.getByText('The warranty certificate will be attached')).toBeVisible();
+    const roof = page.getByRole('form', { name: 'Warranty certificate' });
+    await roof.getByLabel('Default roof system').fill('CertainTeed Landmark architectural shingles');
+    await roof.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Default roof system saved')).toBeVisible();
+
     // A job moving into that stage queues its email (it waits 5 minutes before going out).
     const h = { cookie: authCookie(OWNER, dataDir) };
     const c = await (

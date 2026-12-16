@@ -1,4 +1,5 @@
-import { test, expect, OWNER, OWNER2, openDetails, isPhone } from './fixtures';
+import { test, expect, OWNER, OWNER2, REP, openDetails, isPhone } from './fixtures';
+import { pdfText } from '../unit/pdf-utils';
 import { STAGES, type Stage } from '../../shared/constants';
 
 test('[R23] Job page › Stage dropdown moves the job to every stage and logs it', async ({ page, signIn, api }) => {
@@ -137,4 +138,26 @@ test('[A17] Job page › homeowner link, phone link and Directions', async ({ pa
   await expect(page.getByRole('link', { name: 'Directions' })).toHaveAttribute('href', `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${c.street}, Raleigh, NC 27601`)}`);
   await page.getByRole('link', { name: c.name }).click();
   await expect(page).toHaveURL(new RegExp(`/contacts/${c.id}$`));
+});
+
+test('[A37] Job page › Roof system, View warranty certificate opens the filled-in, signed warranty', async ({ page, signIn, api }) => {
+  const c = await api.contact({ assignedRepId: REP, firstName: 'Wendy', lastName: 'Warranty' });
+  await signIn(REP);
+  await page.goto(`/jobs/${c.jobId}`);
+  await openDetails(page);
+  const form = page.getByRole('region', { name: 'Insurance details' });
+  await form.getByLabel('Roof system (manufacturer and product)').fill('CertainTeed Landmark, Weathered Wood');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByTestId('save-state')).toHaveText('Saved');
+  expect((await api.job(c.jobId)).roofSystem).toBe('CertainTeed Landmark, Weathered Wood');
+  const link = form.getByTestId('warranty-link');
+  await expect(link).toHaveAttribute('href', `/api/jobs/${c.jobId}/warranty.pdf`);
+  await expect(link).toHaveAttribute('target', '_blank');
+  const res = await page.request.get(`/api/jobs/${c.jobId}/warranty.pdf`);
+  expect(res.status()).toBe(200);
+  expect(res.headers()['content-type']).toBe('application/pdf');
+  const text = (await pdfText(Buffer.from(await res.body()))).replace(/\s+/g, ' ');
+  expect(text).toContain('Wendy Warranty');
+  expect(text).toContain('CertainTeed Landmark, Weathered Wood');
+  expect(text).toContain('Niko F');
 });
