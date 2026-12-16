@@ -8,9 +8,9 @@ import { badRequest, forbidden, HttpError, notFound, str, toId } from '../lib/ht
 import { can } from '../lib/permissions';
 import { loadJob } from '../lib/access';
 import { fillTemplate, mergeValues } from '../lib/mergeFields';
-import { mailTransport, type OutgoingMail } from '../lib/mail';
+import { mailTransport, type MailConfig, type OutgoingMail } from '../lib/mail';
 import { sendAsUser } from '../lib/microsoft';
-import { companyInfo } from './settings';
+import { companyInfo, getSetting } from './settings';
 import { EMAIL_FIELDS } from '../../shared/constants';
 
 /*
@@ -45,9 +45,24 @@ export function logEmail(
     .get();
 }
 
+/**
+ * The company mailbox the CRM sends from: the one an owner connected in Settings → Email sending,
+ * or else the one in the server's .env (SMTP_*).
+ */
+export function mailConfig(ctx: Ctx): MailConfig | undefined {
+  const get = (k: string) => getSetting(ctx.db, k);
+  const user = get('mailboxUser');
+  if (user && get('mailboxPass')) {
+    const port = Number(get('mailboxPort') || 587);
+    const name = get('mailboxName');
+    return { host: get('mailboxHost') || 'smtp.ionos.com', port, secure: port === 465, user, pass: get('mailboxPass')!, from: name ? `"${name.replace(/"/g, '')}" <${user}>` : user };
+  }
+  return ctx.config.mail;
+}
+
 /** Sends through the company mailbox; replies go to the person who sent it when they have an email. */
 export async function sendFromCrm(ctx: Ctx, mail: OutgoingMail) {
-  const config = ctx.config.mail;
+  const config = mailConfig(ctx);
   if (!config) throw new HttpError(400, 'Sending from the CRM isn’t set up. Open the email in Outlook or Gmail instead.', { code: 'mail_not_configured' });
   try {
     await mailTransport.send(config, mail);
@@ -66,7 +81,7 @@ export async function sendFromOutlook(ctx: Ctx, userId: number, mail: OutgoingMa
 export const siteOrigin = (req: FastifyRequest) => `${req.protocol}://${req.headers['x-forwarded-host'] ?? req.headers.host}`;
 
 export function emailRoutes(app: FastifyInstance, ctx: Ctx) {
-  const { db, config } = ctx;
+  const { db } = ctx;
 
   const forJob = (req: FastifyRequest) => {
     const me = currentUser(req);
@@ -173,6 +188,7 @@ export function emailRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/api/email/status', async (req) => {
     currentUser(req);
-    return { canSend: !!config.mail, from: config.mail?.from ?? null };
+    const m = mailConfig(ctx);
+    return { canSend: !!m, from: m?.from ?? null };
   });
 }

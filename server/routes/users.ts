@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { mailConfig } from './email';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import type { Ctx } from '../context';
 import type { DB } from '../db';
@@ -65,7 +66,7 @@ export function userRoutes(app: FastifyInstance, { db, config }: Ctx) {
       logoUrl: company.logoUrl,
       mapsKey: req.user ? (config.googleMapsApiKey ?? null) : null,
       // Shown as "Send from the CRM (as ...)" when the company mailbox is set up.
-      mailFrom: req.user ? (config.mail?.from ?? null) : null,
+      mailFrom: req.user ? (mailConfig(app.ctx)?.from ?? null) : null,
       // "Send from my Outlook": whether it's set up, and which mailbox this person connected.
       outlook: req.user && config.microsoft ? { email: connectedAccount(db, req.user.id)?.email ?? null } : null,
     };

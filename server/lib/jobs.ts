@@ -5,6 +5,9 @@ import { SOLD_STAGES, type Stage } from '../../shared/constants';
 
 type Tx = Pick<DB, 'insert' | 'update' | 'select'>;
 
+/** Told after every stage move (automatic emails listen here). Not called when a job is first created. */
+export const stageListeners: ((db: DB, job: Job, fromStage: Stage, userId: number) => void)[] = [];
+
 export function createJobRow(db: Tx, propertyId: number, userId: number): Job {
   const now = new Date().toISOString();
   const job = db.insert(jobs).values({ propertyId, stage: 'new_lead', stageEnteredAt: now }).returning().get();
@@ -27,7 +30,7 @@ export function moveStage(db: DB, job: Job, toStage: Stage, userId: number, extr
   if (toStage === 'paid_in_full' && !job.paidInFull) extra = { ...extra, paidInFull: true, paidAt: job.paidAt ?? today() };
   // Reaching Job scheduled (or anything after it) dates the sale, unless a deposit date is already there.
   if ((SOLD_STAGES as readonly string[]).includes(toStage) && !job.soldAt && !extra.soldAt) extra = { ...extra, soldAt: today() };
-  return db.transaction((tx) => {
+  const moved = db.transaction((tx) => {
     if (job.stage === toStage) {
       if (Object.keys(extra).length === 0) return job;
       return tx.update(jobs).set(extra).where(eq(jobs.id, job.id)).returning().get();
@@ -42,4 +45,6 @@ export function moveStage(db: DB, job: Job, toStage: Stage, userId: number, extr
     tx.insert(stageChanges).values({ jobId: job.id, fromStage: job.stage, toStage, userId, at: now }).run();
     return updated;
   });
+  if (moved.stage !== job.stage) for (const l of stageListeners) l(db, moved, job.stage, userId);
+  return moved;
 }

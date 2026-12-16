@@ -85,6 +85,13 @@
       "when": 1797005094766,
       "tag": "0011_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797091494766,
+      "tag": "0012_auto_emails",
+      "breakpoints": true
     }
   ]
 }

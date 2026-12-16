@@ -228,3 +228,99 @@ test.describe('sending from the CRM', () => {
     await expect(page.getByText(/^Sent .* via the CRM to ian@example.com/)).toBeVisible();
   });
 });
+
+test.describe('automatic emails', () => {
+  test.use({ allowConsole: /status of 400/ }); // the wrong password, on purpose
+  // A mail server that needs a password, and an app with no mailbox in .env (it's connected in Settings).
+  let smtp: SMTPServer;
+  let smtpPort: number;
+  let server: ChildProcess;
+  let base: string;
+  let dataDir: string;
+
+  test.beforeAll(async ({}, info) => {
+    smtp = new SMTPServer({
+      disabledCommands: ['STARTTLS'],
+      allowInsecureAuth: true,
+      onAuth(auth, _session, cb) {
+        if (auth.username === 'info@ncfarmer.test' && auth.password === 'right-pass') cb(null, { user: 1 });
+        else cb(new Error('Authentication failed'));
+      },
+      onData(stream, _session, cb) {
+        stream.resume();
+        stream.on('end', () => cb());
+      },
+    });
+    smtpPort = 2700 + info.workerIndex * 7 + Math.floor(Math.random() * 6);
+    await new Promise<void>((r) => smtp.listen(smtpPort, '127.0.0.1', r));
+    const port = 4700 + info.workerIndex * 7 + Math.floor(Math.random() * 6);
+    base = `http://localhost:${port}`;
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'crm-auto-'));
+    const env: NodeJS.ProcessEnv = { ...process.env, DATA_DIR: dataDir, PORT: String(port), LOG: '0' };
+    for (const k of ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM']) delete env[k];
+    server = spawn(process.execPath, ['dist/server.mjs'], { env, stdio: 'ignore' });
+    for (let i = 0; i < 100; i++) {
+      try {
+        if ((await fetch(`${base}/api/health`)).ok) return;
+      } catch {
+        /* starting */
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error('auto email test server did not start');
+  });
+  test.afterAll(async () => {
+    server?.kill();
+    await new Promise<void>((r) => smtp.close(() => r()));
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  test('[A36] Settings › Email sending: Connect mailbox, pick an email for a stage, Recent automatic emails, Disconnect', async ({ page, context, request }) => {
+    await context.addCookies([{ name: 'sid', value: newSessionToken(OWNER, dataDir), url: base }]);
+    await page.goto(`${base}/settings`);
+    const section = page.getByRole('region', { name: 'Email sending' });
+    await expect(section).toContainText('Connect the mailbox above first');
+    await section.getByLabel('Send from (email address)').fill('info@ncfarmer.test');
+    await section.getByLabel('Name homeowners see (optional)').fill('NC Farmer Roofing');
+    await section.getByRole('button', { name: 'Not IONOS? Change the mail server' }).click();
+    await section.getByLabel('Mail server').fill('127.0.0.1');
+    await section.getByLabel('Port').fill(String(smtpPort));
+    await section.getByLabel('Mailbox password').fill('wrong-pass');
+    await section.getByRole('button', { name: 'Connect mailbox' }).click();
+    await expect(page.getByText(/didn't accept that address and password/)).toBeVisible();
+    await section.getByLabel('Mailbox password').fill('right-pass');
+    await section.getByRole('button', { name: 'Connect mailbox' }).click();
+    await expect(page.getByText('Mailbox connected. The CRM can now send emails.')).toBeVisible();
+    await expect(section.getByTestId('mailbox-status')).toContainText('Sending from "NC Farmer Roofing" <info@ncfarmer.test>');
+    await expect(section).not.toContainText('Connect the mailbox above first');
+
+    const pick = section.getByLabel('Email when a job moves to Agreement signed');
+    await expect(pick).toHaveValue('');
+    await pick.selectOption({ label: 'Welcome and next steps' });
+    await expect(page.getByText('Automatic email turned on for this stage')).toBeVisible();
+    await page.reload();
+    await expect(section.getByLabel('Email when a job moves to Agreement signed')).not.toHaveValue('');
+
+    // A job moving into that stage queues its email (it waits 5 minutes before going out).
+    const h = { cookie: authCookie(OWNER, dataDir) };
+    const c = await (
+      await request.post(`${base}/api/contacts`, {
+        headers: h,
+        data: { firstName: 'Wanda', lastName: 'Waits', phone: `919${rand7()}`, email: 'wanda@example.com', leadSource: 'referral', assignedRepId: 3, street: '9 Queue St', city: 'Raleigh', state: 'NC', zip: '27601', force: true },
+      })
+    ).json();
+    await request.post(`${base}/api/jobs/${c.jobId}/stage`, { headers: h, data: { stage: 'agreement_signed' } });
+    await page.reload();
+    const row = section.getByTestId('auto-email-row').first();
+    await expect(row).toContainText('Waiting');
+    await expect(row).toContainText('Wanda Waits');
+    await expect(row).toContainText('Agreement signed');
+
+    await section.getByLabel('Email when a job moves to Agreement signed').selectOption('');
+    await expect(page.getByText('Automatic email turned off for this stage')).toBeVisible();
+    await section.getByRole('button', { name: 'Disconnect' }).click();
+    await page.getByRole('dialog', { name: 'Disconnect the mailbox?' }).getByRole('button', { name: 'Disconnect' }).click();
+    await expect(page.getByText('Mailbox disconnected. Automatic emails stop.')).toBeVisible();
+    await expect(section.getByRole('button', { name: 'Connect mailbox' })).toBeVisible();
+  });
+});

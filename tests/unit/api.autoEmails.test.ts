@@ -1,0 +1,176 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { mailTransport } from '../../server/lib/mail';
+import { autoEmails } from '../../server/db/schema';
+import { autoEmailTiming, sendDueAutoEmails } from '../../server/routes/autoEmails';
+import { contactBody, makeApp, OWNER, REP } from './helpers';
+
+/* Automatic emails when a job changes stage (Settings → Email sending). */
+
+let t: Awaited<ReturnType<typeof makeApp>>;
+let other: Awaited<ReturnType<typeof makeApp>>;
+beforeAll(async () => {
+  t = await makeApp(); // no mailbox in .env: it's connected from Settings
+  other = await makeApp();
+  await t.as(OWNER).patch(`/api/users/${REP}`, { email: 'paxton@ncfarmer.test' });
+});
+afterAll(async () => {
+  await t.close();
+  await other.close();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  autoEmailTiming.delayMs = 5 * 60_000;
+});
+
+const tplId = async (name: string) => (await t.as(OWNER).get('/api/settings/email-sending')).json.templates.find((x: { name: string }) => x.name === name).id;
+const later = () => new Date(Date.now() + 10 * 60_000);
+const newJob = async (over: Record<string, unknown> = {}) =>
+  (await t.as(OWNER).post('/api/contacts', contactBody({ firstName: 'Bob', lastName: 'Smith', email: 'bob@example.com', assignedRepId: REP, ...over }))).json as { id: number; jobId: number };
+const move = (jobId: number, stage: string) => t.as(OWNER).post(`/api/jobs/${jobId}/stage`, { stage });
+const rows = (jobId: number) => t.app.ctx.db.select().from(autoEmails).where(eq(autoEmails.jobId, jobId)).all();
+const connect = async () => {
+  vi.spyOn(mailTransport, 'verify').mockResolvedValue(undefined);
+  return t.as(OWNER).put('/api/settings/mailbox', { email: 'Info@NCFarmer.test', password: 'secret-pass', name: 'NC Farmer Roofing' });
+};
+
+describe('the company mailbox', () => {
+  it('is set up by owners only, checked with the mail server first, and the password never comes back', async () => {
+    expect((await t.as(REP).get('/api/settings/email-sending')).status).toBe(403);
+    expect((await t.as(REP).put('/api/settings/mailbox', { email: 'a@b.co', password: 'x' })).status).toBe(403);
+    expect((await t.as(OWNER).get('/api/settings/email-sending')).json.mailbox.connected).toBe(false);
+    expect((await t.as(OWNER).get('/api/email/status')).json).toMatchObject({ canSend: false });
+
+    vi.spyOn(mailTransport, 'verify').mockRejectedValue(new Error('535 Authentication failed'));
+    const bad = await t.as(OWNER).put('/api/settings/mailbox', { email: 'info@ncfarmer.test', password: 'wrong' });
+    expect(bad.status).toBe(400);
+    expect(JSON.stringify(bad.json)).toContain('535 Authentication failed');
+    expect((await t.as(OWNER).get('/api/settings/email-sending')).json.mailbox.connected).toBe(false);
+    expect((await t.as(OWNER).put('/api/settings/mailbox', { email: 'not an email', password: 'x' })).status).toBe(400);
+    vi.restoreAllMocks();
+
+    const verify = vi.spyOn(mailTransport, 'verify').mockResolvedValue(undefined);
+    const ok = await t.as(OWNER).put('/api/settings/mailbox', { email: 'Info@NCFarmer.test', password: 'secret-pass', name: 'NC Farmer Roofing' });
+    expect(ok.status).toBe(200);
+    expect(verify).toHaveBeenCalledWith(expect.objectContaining({ host: 'smtp.ionos.com', port: 587, user: 'info@ncfarmer.test', pass: 'secret-pass' }));
+    expect(ok.json.mailbox).toMatchObject({ connected: true, email: 'info@ncfarmer.test', from: '"NC Farmer Roofing" <info@ncfarmer.test>', fromServer: false });
+    expect(JSON.stringify(ok.json)).not.toContain('secret-pass');
+    expect(JSON.stringify((await t.as(OWNER).get('/api/settings')).json)).not.toContain('secret-pass');
+    // "Send from the CRM" now works too.
+    expect((await t.as(REP).get('/api/email/status')).json).toMatchObject({ canSend: true });
+  });
+
+  it('can be disconnected', async () => {
+    expect((await t.as(OWNER).del('/api/settings/mailbox')).json.mailbox.connected).toBe(false);
+    expect((await t.as(REP).get('/api/email/status')).json).toMatchObject({ canSend: false });
+    expect((await connect()).json.mailbox.connected).toBe(true);
+  });
+});
+
+describe('automatic emails', () => {
+  it('are off for every stage until an owner picks a template', async () => {
+    const s = (await t.as(OWNER).get('/api/settings/email-sending')).json;
+    expect(s.stages.map((x: { stage: string }) => x.stage)).not.toContain('new_lead');
+    expect(s.stages.every((x: { templateId: number | null }) => x.templateId === null)).toBe(true);
+    const c = await newJob();
+    await move(c.jobId, 'agreement_signed');
+    expect(rows(c.jobId)).toHaveLength(0);
+    expect((await t.as(REP).put('/api/settings/stage-emails', { stage: 'agreement_signed', templateId: 1 })).status).toBe(403);
+    expect((await t.as(OWNER).put('/api/settings/stage-emails', { stage: 'nope', templateId: 1 })).status).toBe(400);
+    expect((await t.as(OWNER).put('/api/settings/stage-emails', { stage: 'agreement_signed', templateId: 99999 })).status).toBe(400);
+  });
+
+  it('go out after the wait, signed by the rep, once per job and stage, and are kept in the history', async () => {
+    const welcome = await tplId('Welcome and next steps');
+    const r = await t.as(OWNER).put('/api/settings/stage-emails', { stage: 'agreement_signed', templateId: welcome });
+    expect(r.json.stages.find((x: { stage: string }) => x.stage === 'agreement_signed').templateId).toBe(welcome);
+    const send = vi.spyOn(mailTransport, 'send').mockResolvedValue({} as never);
+
+    const c = await newJob({ firstName: 'Alma' });
+    await move(c.jobId, 'agreement_signed');
+    expect(rows(c.jobId)).toMatchObject([{ stage: 'agreement_signed', status: 'pending', templateId: welcome }]);
+    // Not before the wait is over.
+    expect(await sendDueAutoEmails(t.app.ctx)).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+
+    const done = await sendDueAutoEmails(t.app.ctx, later());
+    expect(done).toMatchObject([{ status: 'sent' }]);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [config, mail] = send.mock.calls[0];
+    expect(config).toMatchObject({ host: 'smtp.ionos.com', user: 'info@ncfarmer.test', from: '"NC Farmer Roofing" <info@ncfarmer.test>' });
+    expect(mail).toMatchObject({ to: 'bob@example.com', replyTo: 'paxton@ncfarmer.test' });
+    expect(mail.text).toContain('Hey Alma!');
+
+    const detail = (await t.as(REP).get(`/api/contacts/${c.id}/emails`)).json;
+    expect(JSON.stringify(detail)).toContain('"via":"auto"');
+    const notes = (await t.as(REP).get(`/api/jobs/${c.jobId}/notes`)).json;
+    expect(JSON.stringify(notes)).toContain('Automatic email sent to bob@example.com');
+
+    // Moving back and forward again doesn't send it twice.
+    await move(c.jobId, 'new_lead');
+    await move(c.jobId, 'agreement_signed');
+    expect(rows(c.jobId)).toHaveLength(1);
+    expect(await sendDueAutoEmails(t.app.ctx, later())).toEqual([]);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    const recent = (await t.as(OWNER).get('/api/settings/email-sending')).json.recent;
+    expect(recent[0]).toMatchObject({ jobId: c.jobId, status: 'sent', stageLabel: 'Agreement signed' });
+    expect(recent[0].where).toContain('Alma Smith');
+  });
+
+  it("aren't sent when the job moved on during the wait (a mistaken move sends nothing)", async () => {
+    const send = vi.spyOn(mailTransport, 'send').mockResolvedValue({} as never);
+    const c = await newJob();
+    await move(c.jobId, 'agreement_signed');
+    await move(c.jobId, 'new_lead');
+    expect(await sendDueAutoEmails(t.app.ctx, later())).toMatchObject([{ status: 'skipped' }]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('skip homeowners with no email, and empty merge fields, with a note on the job', async () => {
+    const send = vi.spyOn(mailTransport, 'send').mockResolvedValue({} as never);
+    const noEmail = await newJob({ email: '' });
+    await move(noEmail.jobId, 'agreement_signed');
+    expect(await sendDueAutoEmails(t.app.ctx, later())).toMatchObject([{ status: 'skipped' }]);
+    expect(JSON.stringify((await t.as(REP).get(`/api/jobs/${noEmail.jobId}/notes`)).json)).toContain('no email address on file');
+
+    // The adjuster email needs the adjuster's name and meeting time.
+    await t.as(OWNER).put('/api/settings/stage-emails', { stage: 'adjuster_meeting_scheduled', templateId: await tplId('Adjuster meeting confirmation') });
+    const c = await newJob();
+    await move(c.jobId, 'adjuster_meeting_scheduled');
+    const [r] = await sendDueAutoEmails(t.app.ctx, later());
+    expect(r.status).toBe('skipped');
+    expect(r.detail).toContain('Adjuster name');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('record a failure from the mail server', async () => {
+    vi.spyOn(mailTransport, 'send').mockRejectedValue(new Error('421 Try again later'));
+    const c = await newJob();
+    await move(c.jobId, 'agreement_signed');
+    expect(await sendDueAutoEmails(t.app.ctx, later())).toMatchObject([{ status: 'failed' }]);
+    expect(JSON.stringify((await t.as(REP).get(`/api/jobs/${c.jobId}/notes`)).json)).toContain('FAILED');
+  });
+
+  it("aren't queued while the mailbox is disconnected, or by another CRM in the same process", async () => {
+    await t.as(OWNER).del('/api/settings/mailbox');
+    const c = await newJob();
+    await move(c.jobId, 'agreement_signed');
+    expect(rows(c.jobId)).toHaveLength(0);
+    await connect();
+
+    // A move in a different app's database doesn't touch this one.
+    const o = (await other.as(OWNER).post('/api/contacts', contactBody({ email: 'x@example.com' }))).json;
+    await other.as(OWNER).post(`/api/jobs/${o.jobId}/stage`, { stage: 'agreement_signed' });
+    expect(other.app.ctx.db.select().from(autoEmails).all()).toHaveLength(0);
+  });
+
+  it('can be turned off again', async () => {
+    const r = await t.as(OWNER).put('/api/settings/stage-emails', { stage: 'agreement_signed', templateId: null });
+    expect(r.json.stages.find((x: { stage: string }) => x.stage === 'agreement_signed').templateId).toBeNull();
+    autoEmailTiming.delayMs = 0;
+    const c = await newJob();
+    await move(c.jobId, 'agreement_signed');
+    expect(rows(c.jobId)).toHaveLength(0);
+  });
+});

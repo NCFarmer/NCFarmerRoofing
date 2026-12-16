@@ -303,7 +303,7 @@ export function ContactPage() {
                   <button type="button" className="flex w-full flex-wrap items-baseline gap-x-2 text-left" onClick={() => setOpenEmail(openEmail === e.id ? null : e.id)} aria-expanded={openEmail === e.id}>
                     <span className="font-medium">{e.subject}</span>
                     <span className="text-xs text-slate-500">
-                      {e.via === 'crm' ? 'Sent from the CRM' : e.via === 'myoutlook' ? 'Sent from Outlook' : e.via === 'copy' ? 'Copied' : `Opened in ${VIA_LABELS[e.via as EmailVia] ?? e.via}`}
+                      {e.via === 'auto' ? 'Sent automatically (stage change)' : e.via === 'crm' ? 'Sent from the CRM' : e.via === 'myoutlook' ? 'Sent from Outlook' : e.via === 'copy' ? 'Copied' : `Opened in ${VIA_LABELS[e.via as EmailVia] ?? e.via}`}
                       {e.toAddress ? ` · to ${e.toAddress}` : ''} · {e.sentByName} · {fmtDate(e.createdAt)}
                       {e.attachment ? ` · 📎 ${e.attachment}` : ''}
                     </span>

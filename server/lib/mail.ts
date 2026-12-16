@@ -42,8 +42,24 @@ export interface OutgoingMail {
 let transporter: Transporter | null = null;
 let transporterFor = '';
 
-/** How mail leaves the server. Tests replace `send` to see what would be sent. */
+/** How mail leaves the server. Tests replace `send` (and `verify`) to see what would be sent. */
 export const mailTransport = {
+  /** Signs in to the mailbox without sending anything (to check a password). */
+  verify: async (config: MailConfig) => {
+    const t = nodemailer.createTransport({
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      requireTLS: !config.secure && config.port === 587,
+      auth: config.user ? { user: config.user, pass: config.pass } : undefined,
+      connectionTimeout: 15_000,
+    });
+    try {
+      await t.verify();
+    } finally {
+      t.close();
+    }
+  },
   send: async (config: MailConfig, mail: OutgoingMail) => {
     const key = JSON.stringify(config);
     if (!transporter || transporterFor !== key) {

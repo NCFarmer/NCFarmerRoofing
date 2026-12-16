@@ -454,7 +454,30 @@ export const reports = sqliteTable(
   (t) => [uniqueIndex('reports_period').on(t.period)],
 );
 
+/**
+ * Automatic emails when a job moves into a stage (Settings → Automatic emails). One per job and
+ * stage, ever: pending (waiting a few minutes in case the move was a mistake), then sent,
+ * skipped (with the reason) or failed.
+ */
+export const autoEmails = sqliteTable(
+  'auto_emails',
+  {
+    ...base,
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    stage: text('stage', { enum: STAGES }).notNull(),
+    templateId: integer('template_id').notNull(),
+    status: text('status', { enum: ['pending', 'sent', 'skipped', 'failed'] }).notNull().default('pending'),
+    sendAfter: text('send_after').notNull(),
+    movedById: integer('moved_by_id').notNull(),
+    detail: text('detail'),
+  },
+  (t) => [uniqueIndex('auto_emails_job_stage').on(t.jobId, t.stage), index('auto_emails_status').on(t.status)],
+);
+
 export type User = typeof users.$inferSelect;
+export type AutoEmail = typeof autoEmails.$inferSelect;
 export type Report = typeof reports.$inferSelect;
 export type Issue = typeof issues.$inferSelect;
 export type Deposit = typeof deposits.$inferSelect;

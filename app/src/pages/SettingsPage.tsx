@@ -6,6 +6,7 @@ import { useSettings } from '../hooks';
 import { UsersAdmin } from '../components/UsersAdmin';
 import { EmailTemplatesAdmin } from '../components/EmailTemplatesAdmin';
 import { ReportsSection } from '../components/ReportsSection';
+import { EmailSendingSection } from '../components/EmailSendingSection';
 import { Badge, Button, ConfirmDialog, Field, Spinner, inputClass, useToast } from '../components/ui';
 
 function CompanySection() {
@@ -220,6 +221,8 @@ export function SettingsPage() {
       <PaymentsSection />
 
       <ReportsSection />
+
+      <EmailSendingSection />
 
       <EmailTemplatesAdmin />
 
