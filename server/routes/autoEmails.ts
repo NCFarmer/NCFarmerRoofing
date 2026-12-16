@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, lte } from 'drizzle-orm';
+import { and, desc, eq, lte, ne } from 'drizzle-orm';
 import type { Ctx } from '../context';
 import { autoEmails, emailTemplates, jobs, notes, users, type AutoEmail } from '../db/schema';
 import { requireRole } from '../auth';
@@ -24,7 +24,7 @@ import { ROOF_SYSTEMS, STAGES, STAGE_LABELS, type Stage } from '../../shared/con
  * 2. Automatic emails: an email template for any stage. When a job moves into that stage, its
  *    homeowner gets that email, from the company mailbox, signed by (and replies going to) the
  *    job's rep. It waits a few minutes first, so a card dragged to the wrong column by mistake
- *    sends nothing if it's moved back. Each job gets each stage's email once, ever. Every one is
+ *    sends nothing if it's moved back. Each job gets each stage's email once (one that wasn't sent tries again the next time the job moves into the stage). Every one is
  *    noted on the job and kept in the contact's email history. Nothing is sent when the homeowner
  *    has no email, the contact is archived, or a detail the email uses (like the build date) is
  *    still empty: the job gets a note saying so instead.
@@ -62,10 +62,13 @@ export function registerAutoEmails(app: FastifyInstance, ctx: Ctx) {
     if (db !== ctx.db) return; // another app in the same process (tests)
     const templateId = stageEmailMap(ctx)[job.stage];
     if (!templateId || !mailConfig(ctx)) return;
+    const row = { templateId, sendAfter: new Date(Date.now() + autoEmailTiming.delayMs).toISOString(), movedById: userId };
+    // Once sent, never again for this job and stage. One that wasn't sent (skipped, failed, or still
+    // waiting) tries again on this move, 5 minutes from now, with the details as they are then.
     ctx.db
       .insert(autoEmails)
-      .values({ jobId: job.id, stage: job.stage, templateId, sendAfter: new Date(Date.now() + autoEmailTiming.delayMs).toISOString(), movedById: userId })
-      .onConflictDoNothing()
+      .values({ jobId: job.id, stage: job.stage, ...row })
+      .onConflictDoUpdate({ target: [autoEmails.jobId, autoEmails.stage], set: { ...row, status: 'pending', detail: null }, setWhere: ne(autoEmails.status, 'sent') })
       .run();
   };
   stageListeners.push(listener);

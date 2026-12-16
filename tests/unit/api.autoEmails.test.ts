@@ -129,6 +129,24 @@ describe('automatic emails', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('try again when the job moves into the stage again after one was not sent', async () => {
+    const send = vi.spyOn(mailTransport, 'send').mockResolvedValue({} as never);
+    const c = await newJob({ email: '' });
+    await move(c.jobId, 'agreement_signed');
+    expect(await sendDueAutoEmails(t.app.ctx, later())).toMatchObject([{ status: 'skipped' }]);
+    // The email address gets filled in, and the job is moved back and forward again.
+    expect((await t.as(OWNER).put(`/api/contacts/${c.id}`, contactBody({ firstName: 'Bob', lastName: 'Smith', email: 'fixed@example.com', assignedRepId: REP }))).status).toBe(200);
+    await move(c.jobId, 'new_lead');
+    await move(c.jobId, 'agreement_signed');
+    expect(rows(c.jobId)).toMatchObject([{ status: 'pending', detail: null }]);
+    expect(await sendDueAutoEmails(t.app.ctx, later())).toMatchObject([{ status: 'sent' }]);
+    expect(send.mock.calls[0][1].to).toBe('fixed@example.com');
+    // Sent: never again.
+    await move(c.jobId, 'new_lead');
+    await move(c.jobId, 'agreement_signed');
+    expect(rows(c.jobId)).toMatchObject([{ status: 'sent' }]);
+  });
+
   it('skip homeowners with no email, and empty merge fields, with a note on the job', async () => {
     const send = vi.spyOn(mailTransport, 'send').mockResolvedValue({} as never);
     const noEmail = await newJob({ email: '' });
