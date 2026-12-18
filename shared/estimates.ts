@@ -27,13 +27,13 @@ export interface EstimateTemplate {
   items: EstimateItem[];
 }
 
-const WORKMANSHIP = `- **NC Farmer Roofing Limited Lifetime Workmanship Warranty**: Covers leaks or failures caused by our installation for as long as you own your home, and it can be transferred one time if you sell. Warranty inspections are free for the first 12 months. After that, a service call is $85, and it's waived if the problem turns out to be our workmanship. The workmanship warranty takes effect once the job is paid in full.`;
+const WORKMANSHIP = `- **NC Farmer Roofing Lifetime Limited Workmanship Warranty**: For as long as you own your home, we cover installation errors, and any leaks or damage caused by our work. Leaks or damage caused by acts of nature (storms, hail, high wind, falling trees and the like) aren't covered by this warranty. It can be transferred one time if you sell. Warranty inspections are free for the first 12 months. After that, a service call is $85, and it's waived if the problem turns out to be our workmanship. The workmanship warranty takes effect once the job is paid in full.`;
 
 const SHINGLE_SCOPE = (shingle: string) => `*** FULL ROOF REPLACEMENT ***
 
 **Scope of Work Includes**:
 - **Tear-Off & Disposal**: Remove all existing roofing down to the deck and haul away all job-related debris.
-- **Deck Inspection**: Inspect all roof decking for damage or rot. Replace any compromised decking as needed (additional cost per sheet if required).
+- **Deck Inspection**: Inspect all roof decking for damage or rot. Replace any compromised decking as needed. **2 sheets of plywood are included at no charge**; any additional sheets are $60 per sheet.
 - **Ice & Water Shield**: Install ice and water shield in all valleys and around chimneys, skylights, and other roof penetrations, plus along the eaves where required by code.
 - **Synthetic Underlayment**: Install synthetic underlayment over the rest of the roof deck for a second layer of protection under the shingles.
 - **Drip Edge (as needed)**: Install new drip edge along the eaves and rakes where needed to protect the roof edges and fascia.
@@ -120,7 +120,7 @@ ${CERTAINTEED_WARRANTY('Landmark® Pro', 15)}`,
 *** FULL ROOF REPLACEMENT ***
 
 **Scope of Work Includes**:
-- **Deck Inspection**: Inspect all roof decking for damage or rot. Replace any compromised decking as needed (additional cost per sheet if required).
+- **Deck Inspection**: Inspect all roof decking for damage or rot. Replace any compromised decking as needed. **2 sheets of plywood are included at no charge**; any additional sheets are $60 per sheet.
 - **Ice & Water Shield**: Install high-temperature ice and water shield underlayment rated for metal roofing, for a watertight layer under the panels.
 - **Flashing & Trim Installation**: Replace all perimeter edge metal, valleys, wall flashing, chimney flashing, and pipe boots with matching prefinished metal for a clean, weather-tight seal. Drip edge is installed as needed.
 - **Metal Panel Installation**: Install premium Classic Standing Seam Metal Panels with concealed fasteners and interlocking seams to provide a sleek, modern appearance and maximum wind uplift resistance.
