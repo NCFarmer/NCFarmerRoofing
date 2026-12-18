@@ -39,7 +39,7 @@ test('[R02] Board › Card drag moves the job to every stage and logs each move'
   test.slow();
   const j = await isolatedJob(api);
   await signIn(OWNER2);
-  await page.goto(`/?storm=${encodeURIComponent(j.storm)}`);
+  await page.goto(`/?rep=all&storm=${encodeURIComponent(j.storm)}`);
   let current: Stage = 'new_lead';
   // Every other stage, then back to New lead.
   for (const target of [...STAGES.filter((s) => s !== 'new_lead'), 'new_lead' as Stage]) {
@@ -58,7 +58,7 @@ test('[R02] Board › Card drag by touch (long-press and drag)', async ({ page, 
   test.skip(!isPhone(page), 'touch drag is checked at phone size');
   const j = await isolatedJob(api);
   await signIn(OWNER);
-  await page.goto(`/?storm=${encodeURIComponent(j.storm)}`);
+  await page.goto(`/?rep=all&storm=${encodeURIComponent(j.storm)}`);
   const from = (await card(page, j.name).boundingBox())!;
   const target = column(page, 'follow_up_soon');
   const cdp = await page.context().newCDPSession(page);
@@ -84,7 +84,7 @@ test('[R03] Board › Stage dropdown on card moves the job to every stage and lo
   test.slow();
   const j = await isolatedJob(api);
   await signIn(OWNER);
-  await page.goto(`/?storm=${encodeURIComponent(j.storm)}`);
+  await page.goto(`/?rep=all&storm=${encodeURIComponent(j.storm)}`);
   let current: Stage = 'new_lead';
   for (const target of [...STAGES.filter((s) => s !== 'new_lead'), 'new_lead' as Stage]) {
     await page.getByLabel(`Stage for ${j.name}`).selectOption(target);
@@ -100,7 +100,7 @@ test('[R04] Board › Board / List toggle switches views', async ({ page, signIn
   const j = await isolatedJob(api);
   await api.json('post', `/api/jobs/${j.jobId}/stage`, { stage: 'claim_filed' });
   await signIn(OWNER);
-  await page.goto(`/?storm=${encodeURIComponent(j.storm)}`);
+  await page.goto(`/?rep=all&storm=${encodeURIComponent(j.storm)}`);
   await expect(page.getByTestId('board-columns')).toBeVisible();
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'List' }).click();
   await expect(page.getByTestId('board-columns')).toBeHidden();
@@ -115,35 +115,44 @@ test('[R04] Board › Board / List toggle switches views', async ({ page, signIn
   await expect(column(page, 'scope_received').getByTestId('job-card')).toHaveCount(1);
 });
 
-test('[R05] Board › Rep, storm tag and lead source filters, and Clear', async ({ page, signIn, api }) => {
+test('[R05] Board › Opens on my own jobs; Rep (All reps), storm tag and lead source filters, and Clear', async ({ page, signIn, api }) => {
   const storm = `Storm-${uid()}`;
   const rep2 = await api.user(`Rep ${uid()}`, 'rep');
   const a = await api.contact({ stormTag: storm, leadSource: 'door_knock', assignedRepId: REP });
   const b = await api.contact({ stormTag: storm, leadSource: 'online', assignedRepId: rep2.id });
   const other = await api.contact({ stormTag: `Other-${uid()}`, leadSource: 'online', assignedRepId: rep2.id });
+  const mine = await api.contact({ stormTag: storm, leadSource: 'online', assignedRepId: OWNER });
   await signIn(OWNER);
   await page.goto('/');
   const filters = page.getByRole('group', { name: 'Board filters' });
+  // The board opens on the signed-in person's own jobs.
+  await expect(filters.getByLabel('Filter by rep')).toHaveValue(String(OWNER));
   await filters.getByLabel('Filter by storm tag').selectOption(storm);
-  await expect(page.getByTestId('job-card')).toHaveCount(2);
-  await expect(column(page, 'new_lead').getByTestId('column-count')).toHaveText('2');
+  await expect(page.getByTestId('job-card')).toHaveCount(1);
+  await expect(card(page, mine.name)).toBeVisible();
+  await filters.getByLabel('Filter by rep').selectOption('all');
+  await expect(page.getByTestId('job-card')).toHaveCount(3);
+  await expect(column(page, 'new_lead').getByTestId('column-count')).toHaveText('3');
   await filters.getByLabel('Filter by rep').selectOption(String(rep2.id));
   await expect(page.getByTestId('job-card')).toHaveCount(1);
   await expect(card(page, b.name)).toBeVisible();
-  await filters.getByLabel('Filter by rep').selectOption('');
+  await filters.getByLabel('Filter by rep').selectOption('all');
   await filters.getByLabel('Filter by lead source').selectOption('door_knock');
   await expect(page.getByTestId('job-card')).toHaveCount(1);
   await expect(card(page, a.name)).toBeVisible();
   await filters.getByRole('button', { name: 'Clear' }).click();
-  await expect(card(page, other.name)).toBeVisible();
-  await expect(card(page, a.name)).toBeVisible();
+  // Clear goes back to the default: this person's own jobs.
+  await expect(filters.getByLabel('Filter by rep')).toHaveValue(String(OWNER));
+  await expect(card(page, mine.name)).toBeVisible();
+  await expect(card(page, a.name)).toHaveCount(0);
+  await expect(card(page, other.name)).toHaveCount(0);
   await expect(filters.getByLabel('Filter by storm tag')).toHaveValue('');
 });
 
 test('[R06] Board › Card tap opens the job page', async ({ page, signIn, api }) => {
   const j = await isolatedJob(api);
   await signIn(OWNER);
-  await page.goto(`/?storm=${encodeURIComponent(j.storm)}`);
+  await page.goto(`/?rep=all&storm=${encodeURIComponent(j.storm)}`);
   await card(page, j.name).click();
   await expect(page).toHaveURL(new RegExp(`/jobs/${j.jobId}`));
   await expect(page.getByRole('heading', { name: j.name })).toBeVisible();
@@ -153,7 +162,7 @@ test('[R06] Board › Back from a job returns to the same stage, not the first c
   const j = await isolatedJob(api);
   await api.json('post', `/api/jobs/${j.jobId}/stage`, { stage: 'depreciation_received' });
   await signIn(OWNER);
-  await page.goto(`/?storm=${encodeURIComponent(j.storm)}`);
+  await page.goto(`/?rep=all&storm=${encodeURIComponent(j.storm)}`);
   const cols = page.getByTestId('board-columns');
   await card(page, j.name).evaluate((el) => el.scrollIntoView({ inline: 'start', block: 'nearest' }));
   await page.waitForTimeout(300); // let scroll-snap settle
@@ -177,7 +186,7 @@ test('[R07] Board › + New lead opens the new contact form', async ({ page, sig
 test('[R02] Board › cards show homeowner, address, rep and days in stage', async ({ page, signIn, api }) => {
   const j = await isolatedJob(api);
   await signIn(OWNER);
-  await page.goto(`/?storm=${encodeURIComponent(j.storm)}`);
+  await page.goto(`/?rep=all&storm=${encodeURIComponent(j.storm)}`);
   const c = card(page, j.name);
   await expect(c).toContainText(j.name);
   await expect(c).toContainText(`${j.street}, Raleigh, NC 27601`);

@@ -7,7 +7,7 @@ export const CONTROLS = [
   ['R02', 'Board', 'Card drag', 'Moves the job to the drop column and logs the change (mouse and touch)', ['R02']],
   ['R03', 'Board', 'Stage dropdown on card', 'Moves the job to the chosen stage and logs it', ['R03']],
   ['R04', 'Board', 'Board / List toggle', 'Switches between columns and a list grouped by stage', ['R04']],
-  ['R05', 'Board', 'Rep, storm tag, lead source filters; Clear', 'Show only matching cards; Clear resets', ['R05']],
+  ['R05', 'Board', 'Opens on my own jobs; Rep (All reps), storm tag, lead source filters; Clear', 'Owners and office start on their own jobs; filters show only matching cards; Clear goes back to my jobs', ['R05']],
   ['R06', 'Board', 'Card tap', 'Opens the job page; Back returns to the same stage', ['R06']],
   ['R07', 'Board', '+ New lead', 'Opens the new contact form', ['R07']],
   ['R08', 'Contacts', 'Search box', 'Filters by name, phone or address as you type', ['R08']],

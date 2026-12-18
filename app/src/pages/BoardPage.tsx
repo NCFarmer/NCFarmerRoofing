@@ -130,7 +130,9 @@ export function BoardPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const view = params.get('view') === 'list' ? 'list' : 'board';
-  const filters = { rep: params.get('rep') ?? '', storm: params.get('storm') ?? '', source: params.get('source') ?? '' };
+  // Owners and office open the board on their own jobs; "All reps" (rep=all) shows everyone's.
+  const repParam = params.get('rep') ?? (user.role === 'crew' ? 'all' : String(user.id));
+  const filters = { rep: repParam === 'all' ? '' : repParam, storm: params.get('storm') ?? '', source: params.get('source') ?? '' };
   const jobs = useQuery({ queryKey: ['jobs', filters], queryFn: () => api.get<BoardJob[]>(`/api/jobs${qs(filters)}`) });
   const reps = useAssignable();
   const stormTags = useStormTags();
@@ -176,7 +178,7 @@ export function BoardPage() {
 
   const updateParams = useUpdateParams();
   const setParam = (k: string, v: string) => updateParams({ [k]: v });
-  const anyFilter = !!(filters.rep || filters.storm || filters.source);
+  const anyFilter = !!(params.get('rep') || filters.storm || filters.source);
 
   const onStage = (j: BoardJob, s: Stage) => move.mutate({ jobId: j.id, stage: s });
   const onOpen = (j: BoardJob) => {
@@ -219,8 +221,8 @@ export function BoardPage() {
 
       <div className="flex flex-wrap items-end gap-2 px-4 pb-3" role="group" aria-label="Board filters">
         {user.role !== 'rep' && (
-        <select aria-label="Filter by rep" className={cx(inputNarrow, 'w-auto py-1.5')} value={filters.rep} onChange={(e) => setParam('rep', e.target.value)}>
-          <option value="">All reps</option>
+        <select aria-label="Filter by rep" className={cx(inputNarrow, 'w-auto py-1.5')} value={repParam} onChange={(e) => setParam('rep', e.target.value === String(user.id) ? '' : e.target.value)}>
+          <option value="all">All reps</option>
           {reps.data?.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}

@@ -30,7 +30,7 @@ test('[R52] Job page › Job type, Total job value, Deposit date and Paid date s
   await expect(page.getByTestId('job-value')).toContainText('Paid Feb 14');
   await page.goto(`/contacts/${c.id}`);
   await expect(page.getByTestId('job-row')).toContainText('$14,500');
-  await page.goto(`/?storm=${storm}`);
+  await page.goto(`/?rep=all&storm=${storm}`);
   await expect(page.getByRole('button', { name: new RegExp(`^${c.name},`) })).toContainText('$14,500');
   // Unticking Paid in full clears the date.
   await page.goto(`/jobs/${c.jobId}`);
@@ -146,7 +146,7 @@ test('[R02] Board › a homeowner with two jobs shows the job number on each car
   const c = await api.contact({ stormTag: storm });
   const second = await api.json('post', `/api/properties/${c.propertyId}/jobs`);
   await signIn(REP);
-  await page.goto(`/?storm=${storm}`);
+  await page.goto(`/?rep=all&storm=${storm}`);
   const cards = page.getByTestId('job-card');
   await expect(cards).toHaveCount(2);
   await expect(cards.filter({ hasText: `Job #${c.jobId}` })).toHaveCount(1);

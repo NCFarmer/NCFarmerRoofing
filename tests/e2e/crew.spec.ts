@@ -61,7 +61,7 @@ test('[A33] Needs attention › the office reports a leak, the crew marks it fix
   await expect(panel).toContainText('1 open');
 
   // The board: the job stays Paid in full, with a badge and a link to the list.
-  await page.goto(`/?storm=${storm}`);
+  await page.goto(`/?rep=all&storm=${storm}`);
   await expect(page.getByTestId('job-card').filter({ hasText: c.name })).toContainText('1 open issue');
   await expect(page.getByTestId('attention-link')).toBeVisible();
 

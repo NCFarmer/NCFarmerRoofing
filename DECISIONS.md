@@ -180,7 +180,7 @@ Replaces the "Who's using this?" picker and the shared site password (`SITE_PASS
 
 ## Board, map and revenue leader (Dec 2026)
 
-- **Board:** sales reps see only the jobs assigned to them (enforced by the server) and have no rep filter. Owners and office see everyone and can filter by rep. Reps still see every house on the Map, read-only for jobs that aren't theirs.
+- **Board:** sales reps see only the jobs assigned to them (enforced by the server) and have no rep filter. Owners and office open the board on their own jobs (Dec 17, 2026) and pick "All reps" or another rep to see more; Clear goes back to their own. Reps still see every house on the Map, read-only for jobs that aren't theirs.
 - **Map colours:** green = Build complete or later; blue = in progress; **orange = warm lead** (Follow up soon); grey = closed (Denied, Closed: lost, Closed: no damage). Closed houses are hidden until **Show closed** is ticked (off each time the map opens).
 - **Leading this quarter:** the Revenue page tells everyone which rep or owner has the most revenue in the current calendar quarter. Only the name is shown, never the amount; a tie names both; "nobody yet" when there is none.
 
