@@ -8,6 +8,8 @@ export interface Session {
   logoUrl: string | null;
   /** Google Maps browser key, or null when address suggestions and satellite maps are off. */
   mapsKey: string | null;
+  /** Show the Roof measure test tool. */
+  roofMeasure: boolean;
   /** The company mailbox emails are sent from, or null when "Send from the CRM" isn't set up. */
   mailFrom: string | null;
   outlook: { email: string | null } | null;

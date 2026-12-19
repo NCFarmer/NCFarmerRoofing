@@ -12,7 +12,7 @@ export const OWNER2 = 2; // David McPherson
 export const REP = 3; // Paxton Merriss
 
 export async function makeApp(
-  opts: { googleMapsApiKey?: string; mail?: import('../../server/lib/mail').MailConfig; microsoft?: import('../../server/lib/microsoft').MicrosoftConfig } = {},
+  opts: { googleMapsApiKey?: string; roofMeasure?: boolean; solarApiKey?: string; mail?: import('../../server/lib/mail').MailConfig; microsoft?: import('../../server/lib/microsoft').MicrosoftConfig } = {},
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crm-unit-'));
   const app = await buildApp({ dataDir: dir, migrationsDir: path.resolve('db/migrations'), ...opts });

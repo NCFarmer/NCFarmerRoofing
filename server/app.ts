@@ -19,6 +19,7 @@ import { settingsRoutes } from './routes/settings';
 import { importRoutes } from './routes/import';
 import { revenueRoutes } from './routes/revenue';
 import { mapRoutes } from './routes/map';
+import { roofMeasureRoutes } from './routes/roofMeasure';
 import { noteRoutes } from './routes/notes';
 import { invoiceRoutes } from './routes/invoices';
 import { paymentRoutes } from './routes/payments';
@@ -46,6 +47,8 @@ export async function buildApp(opts: BuildOptions) {
     publicDir: opts.publicDir,
     secureCookies: opts.secureCookies ?? false,
     googleMapsApiKey: opts.googleMapsApiKey || undefined,
+    roofMeasure: !!opts.roofMeasure,
+    solarApiKey: opts.solarApiKey || undefined,
     mail: opts.mail,
     microsoft: opts.microsoft,
   };
@@ -89,6 +92,7 @@ export async function buildApp(opts: BuildOptions) {
   importRoutes(app, ctx);
   revenueRoutes(app, ctx);
   mapRoutes(app, ctx);
+  roofMeasureRoutes(app, ctx);
   noteRoutes(app, ctx);
   invoiceRoutes(app, ctx);
   paymentRoutes(app, ctx);

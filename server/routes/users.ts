@@ -65,6 +65,8 @@ export function userRoutes(app: FastifyInstance, { db, config }: Ctx) {
       companyName: company.companyName,
       logoUrl: company.logoUrl,
       mapsKey: req.user ? (config.googleMapsApiKey ?? null) : null,
+      // The Roof measure test tool: needs the Maps key and ROOF_MEASURE=1; not for crew.
+      roofMeasure: !!(req.user && req.user.role !== 'crew' && config.roofMeasure && config.googleMapsApiKey),
       // Shown as "Send from the CRM (as ...)" when the company mailbox is set up.
       mailFrom: req.user ? (mailConfig(app.ctx)?.from ?? null) : null,
       // "Send from my Outlook": whether it's set up, and which mailbox this person connected.

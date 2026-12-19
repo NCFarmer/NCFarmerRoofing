@@ -28,6 +28,7 @@ export interface Bootstrap {
   companyName: string | null;
   logoUrl: string | null;
   mapsKey: string | null;
+  roofMeasure?: boolean;
   mailFrom: string | null;
   /** Set up for "Send from my Outlook" (null = not set up); email = this person's connected mailbox. */
   outlook: { email: string | null } | null;

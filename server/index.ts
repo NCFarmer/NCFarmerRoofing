@@ -17,6 +17,8 @@ const app = await buildApp({
   // Behind Caddy (HTTPS) in production; plain HTTP when run locally or in tests.
   secureCookies: process.env.SECURE_COOKIES === '1',
   googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY?.trim() || undefined,
+  roofMeasure: process.env.ROOF_MEASURE === '1',
+  solarApiKey: process.env.SOLAR_API_KEY?.trim() || undefined,
   mail: mailConfigFromEnv(),
   microsoft: microsoftConfigFromEnv(),
   logger: process.env.LOG !== '0',

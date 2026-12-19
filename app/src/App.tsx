@@ -8,6 +8,7 @@ import { AccountMenu, ChooseOwnPassword, LoginPage } from './components/Account'
 import { Layout } from './components/Layout';
 import { ErrorBox, Spinner, useToast } from './components/ui';
 import { BoardPage } from './pages/BoardPage';
+import { MeasurePage } from './pages/MeasurePage';
 import { ContactsPage } from './pages/ContactsPage';
 import { ContactFormPage } from './pages/ContactFormPage';
 import { ContactPage } from './pages/ContactPage';
@@ -83,12 +84,13 @@ function SignedInApp() {
             companyName: boot.data?.companyName || DEFAULT_COMPANY_NAME,
             logoUrl: boot.data?.logoUrl ?? null,
             mapsKey: boot.data?.mapsKey ?? null,
+            roofMeasure: !!boot.data?.roofMeasure,
             mailFrom: boot.data?.mailFrom ?? null,
             outlook: boot.data?.outlook ?? null,
             openAccount: () => setAccountOpen(true),
           }
         : null,
-    [user, boot.data?.companyName, boot.data?.logoUrl, boot.data?.mapsKey, boot.data?.mailFrom, boot.data?.outlook],
+    [user, boot.data?.companyName, boot.data?.logoUrl, boot.data?.mapsKey, boot.data?.roofMeasure, boot.data?.mailFrom, boot.data?.outlook],
   );
 
   if (boot.isLoading) return <Spinner />;
@@ -122,6 +124,7 @@ function SignedInApp() {
           <Route path="/jobs/:id/estimates/:estimateId" element={<EstimatePage />} />
           <Route path="/revenue" element={<RevenuePage />} />
           <Route path="/map" element={<MapPage />} />
+          <Route path="/measure" element={<MeasurePage />} />
           <Route path="/reminders" element={<RemindersPage />} />
           <Route
             path="/feed"

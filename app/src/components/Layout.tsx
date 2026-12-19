@@ -16,7 +16,7 @@ function CountBadge({ n }: { n: number }) {
   );
 }
 
-function navItems(role: string, hasMaps: boolean) {
+function navItems(role: string, hasMaps: boolean, roofMeasure = false) {
   // Crew have two tabs: their builds, and problems to go back and fix.
   if (role === 'crew')
     return [
@@ -29,6 +29,8 @@ function navItems(role: string, hasMaps: boolean) {
   ];
   // Everyone sees the jobs map, once a Google Maps key is set.
   if (hasMaps) items.push({ to: '/map', label: 'Map', icon: '⌖', end: false });
+  // Roof measure test tool (local for now: ROOF_MEASURE=1).
+  if (roofMeasure) items.push({ to: '/measure', label: 'Measure', icon: '⌂', end: false });
   if (role !== 'crew') items.push({ to: '/revenue', label: 'Revenue', icon: '◔', end: false });
   if (role === 'owner') {
     items.push({ to: '/feed', label: 'Photos', icon: '▣', end: false });
@@ -49,8 +51,8 @@ function parentOf(path: string): string {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { user, companyName, logoUrl, openAccount, mapsKey } = useSession();
-  const items = navItems(user.role, !!mapsKey);
+  const { user, companyName, logoUrl, openAccount, mapsKey, roofMeasure } = useSession();
+  const items = navItems(user.role, !!mapsKey, roofMeasure);
   // Crew see how many problems are waiting for them on the Needs attention tab.
   const issues = useQuery({ queryKey: ['issues', 'open'], queryFn: () => api.get<Issue[]>('/api/issues'), enabled: user.role === 'crew', refetchInterval: 60_000 });
   const count = (to: string) => (to === '/attention' && issues.data?.length ? issues.data.length : 0);
