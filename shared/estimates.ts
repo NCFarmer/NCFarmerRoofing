@@ -27,7 +27,7 @@ export interface EstimateTemplate {
   items: EstimateItem[];
 }
 
-const WORKMANSHIP = `- **NC Farmer Roofing Lifetime Limited Workmanship Warranty**: For as long as you own your home, we cover installation errors, and any leaks or damage caused by our work. Leaks or damage caused by acts of nature (storms, hail, high wind, falling trees and the like) aren't covered by this warranty. It can be transferred one time if you sell. Warranty inspections are free for the first 12 months. After that, a service call is $85, and it's waived if the problem turns out to be our workmanship. The workmanship warranty takes effect once the job is paid in full.`;
+const WORKMANSHIP = `- **NC Farmer Roofing Lifetime Limited Workmanship Warranty**: For as long as you own your home, we cover installation errors, and any leaks or damage caused by our work. Leaks or damage caused by acts of nature (storms, hail, high wind, falling trees and the like) aren't covered by this warranty.`;
 
 const SHINGLE_SCOPE = (shingle: string) => `*** FULL ROOF REPLACEMENT ***
 
