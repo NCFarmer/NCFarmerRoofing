@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
 import { fmtDateTime, fmtSize } from '../format';
 import { Button, Spinner, inputClass, useToast } from './ui';
+import { DownloadLink } from './DownloadLink';
 
 type ReportList = {
   current: { period: string; label: string; range: string };
@@ -48,9 +49,9 @@ export function ReportsSection() {
           <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm">
             <span className="font-semibold">{d.current.label}</span>
             <span className="text-slate-500">{d.current.range} (in progress)</span>
-            <a href="/api/reports/current.xlsx" download className={`${linkBtn} ml-auto bg-brand-800 text-white hover:bg-brand-900`}>
+            <DownloadLink href="/api/reports/current.xlsx" className={`${linkBtn} ml-auto bg-brand-800 text-white hover:bg-brand-900`}>
               Download this quarter so far
-            </a>
+            </DownloadLink>
           </div>
           {d.reports.length === 0 ? (
             <p className="text-sm text-slate-500">No finished quarters yet. The {d.current.label} report will appear here when the quarter ends.</p>
@@ -64,9 +65,9 @@ export function ReportsSection() {
                     made {fmtDateTime(r.madeAt)} · {fmtSize(r.size)}
                   </span>
                   <div className="ml-auto flex gap-2">
-                    <a href={`/api/reports/${r.id}/file`} download className={`${linkBtn} border border-slate-300 hover:bg-slate-50`}>
+                    <DownloadLink href={`/api/reports/${r.id}/file`} className={`${linkBtn} border border-slate-300 hover:bg-slate-50`}>
                       Download
-                    </a>
+                    </DownloadLink>
                     <Button small variant="ghost" disabled={busy === r.period} onClick={() => void make(r.period, true)}>
                       Make again
                     </Button>

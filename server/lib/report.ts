@@ -23,7 +23,7 @@ const PAGE_H = 792;
 const M = 40;
 
 /** Replaces characters the standard PDF fonts can't encode, instead of failing the whole report. */
-function safe(font: PDFFont, text: string) {
+export function safe(font: PDFFont, text: string) {
   let out = '';
   for (const ch of text.replace(/[\r\n\t]+/g, ' ')) {
     try {
@@ -36,7 +36,7 @@ function safe(font: PDFFont, text: string) {
   return out;
 }
 
-function wrap(font: PDFFont, text: string, size: number, maxWidth: number): string[] {
+export function wrap(font: PDFFont, text: string, size: number, maxWidth: number): string[] {
   const words = safe(font, text).split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = '';

@@ -100,6 +100,7 @@ export const DOC_TYPES = [
   'material_order',
   'invoice',
   'warranty',
+  'photos',
   'other',
 ] as const;
 export type DocType = (typeof DOC_TYPES)[number];
@@ -112,6 +113,7 @@ export const DOC_TYPE_LABELS: Record<DocType, string> = {
   material_order: 'Material order',
   invoice: 'Invoice',
   warranty: 'Warranty certificate',
+  photos: 'Photos (PDF)',
   other: 'Other',
 };
 

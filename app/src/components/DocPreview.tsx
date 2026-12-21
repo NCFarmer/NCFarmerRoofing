@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Spinner } from './ui';
+import { DownloadLink } from './DownloadLink';
 
 /** Renders PDFs with pdf.js (works the same on iPhone, Android and desktop) and images directly. */
 function PdfPages({ url }: { url: string }) {
@@ -67,9 +68,9 @@ export function PdfPreview({ url, title, downloadUrl, onClose }: { url: string; 
           <button type="button" onClick={onClose} className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-slate-50">
             Close
           </button>
-          <a href={downloadUrl} download className="inline-flex items-center rounded-lg bg-brand-800 px-3.5 py-2 text-sm font-medium text-white">
+          <DownloadLink href={downloadUrl} className="inline-flex items-center rounded-lg bg-brand-800 px-3.5 py-2 text-sm font-medium text-white">
             Download
-          </a>
+          </DownloadLink>
         </>
       }
     >
@@ -86,9 +87,9 @@ export function DocPreview({ doc, onClose }: { doc: { id: number; fileName: stri
       onClose={onClose}
       wide
       footer={
-        <a href={`${url}?download=1`} download={doc.fileName} className="inline-flex items-center rounded-lg bg-brand-800 px-3.5 py-2 text-sm font-medium text-white">
+        <DownloadLink href={`${url}?download=1`} fileName={doc.fileName} className="inline-flex items-center rounded-lg bg-brand-800 px-3.5 py-2 text-sm font-medium text-white">
           Download
-        </a>
+        </DownloadLink>
       }
     >
       {doc.mimeType === 'application/pdf' ? (

@@ -6,6 +6,7 @@ import { DOC_TYPES, DOC_TYPE_LABELS, type DocType } from '../../../shared/consta
 import { fmtDateTime, fmtSize } from '../format';
 import { Button, ConfirmDialog, ErrorBox, Field, Spinner, cx, inputClass, useToast, inputNarrow } from './ui';
 import { DocPreview } from './DocPreview';
+import { DownloadLink } from './DownloadLink';
 
 export function FilesTab({ job }: { job: JobDetail }) {
   const qc = useQueryClient();
@@ -148,9 +149,9 @@ export function FilesTab({ job }: { job: JobDetail }) {
                   <Button small onClick={() => setPreview(d)}>
                     Preview
                   </Button>
-                  <a href={`/api/documents/${d.id}/file?download=1`} download={d.fileName} className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium hover:bg-slate-50">
+                  <DownloadLink href={`/api/documents/${d.id}/file?download=1`} fileName={d.fileName} className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium hover:bg-slate-50">
                     Download
-                  </a>
+                  </DownloadLink>
                   {canManage && (
                     <>
                       <Button small variant="ghost" onClick={() => setRenaming({ id: d.id, name: d.fileName.replace(/\.[a-z0-9]{1,6}$/i, '') })}>

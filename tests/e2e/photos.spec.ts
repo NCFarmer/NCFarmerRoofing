@@ -465,3 +465,26 @@ test.describe('filters, selection and viewer', () => {
     expect(types).toEqual(expect.arrayContaining(['image/png', 'text/html']));
   });
 });
+
+test('[A39] Photos tab › Make PDF: selected photos, one per page, saved to Files and downloadable', async ({ page, signIn, api }) => {
+  const c = await api.contact();
+  const a = await api.photo(c.jobId, 'roof-4.jpg');
+  const b = await api.photo(c.jobId, 'roof-5.jpg');
+  await api.photo(c.jobId, 'roof-gps.jpg');
+  await signIn(OWNER);
+  await page.goto(`/jobs/${c.jobId}`);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  const bar = page.getByRole('toolbar', { name: 'Selected photos' });
+  await expect(bar.getByTestId('make-pdf')).toBeDisabled();
+  await page.locator(`[data-photo-id="${a.id}"]`).click();
+  await page.locator(`[data-photo-id="${b.id}"]`).click();
+  await bar.getByTestId('make-pdf').click();
+  const dialog = page.getByRole('dialog', { name: 'PDF saved to Files' });
+  await expect(dialog.getByTestId('photo-pdf-saved')).toContainText('has 2 photos, one per page');
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByTestId('photo-pdf-download').click()]);
+  expect(download.suggestedFilename()).toMatch(/^Photos - .+\.pdf$/);
+  const { PDFDocument } = await import('pdf-lib');
+  expect((await PDFDocument.load(fs.readFileSync((await download.path())!))).getPageCount()).toBe(2);
+  await dialog.getByRole('link', { name: 'Files' }).click();
+  await expect(page.getByText(/Photos \(PDF\) ·/)).toBeVisible();
+});

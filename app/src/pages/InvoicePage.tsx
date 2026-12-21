@@ -11,6 +11,7 @@ import { useSession } from '../session';
 import { useEmailTemplates } from '../components/EmailDialog';
 import { PdfPreview } from '../components/DocPreview';
 import { DepositsSection } from '../components/DepositsSection';
+import { DownloadLink } from '../components/DownloadLink';
 
 type Row = { id: number; key: string; title: string; description: string; amount: string; showDetails: boolean };
 let rowId = 0;
@@ -551,14 +552,16 @@ export function InvoicePage() {
           >
             Preview PDF
           </Button>
-          <a href={`/api/invoices/${invoice.id}/pdf?download=1`} download className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-slate-50" onClick={async (e) => {
-            if (dirty) {
-              e.preventDefault();
-              if (await save(true)) window.location.href = `/api/invoices/${invoice.id}/pdf?download=1`;
-            }
-          }}>
+          {/* Saves unsaved changes first. On iPhone it opens the share sheet (Save to Files, Print…),
+              so the app is never left on a bare PDF with no way back. */}
+          <DownloadLink
+            href={`/api/invoices/${invoice.id}/pdf?download=1`}
+            testId="invoice-download"
+            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium hover:bg-slate-50"
+            before={dirty ? () => save(true) : undefined}
+          >
             Download PDF
-          </a>
+          </DownloadLink>
           <Button
             variant="primary"
             disabled={!filled.length}

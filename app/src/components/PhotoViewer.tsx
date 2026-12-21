@@ -8,6 +8,7 @@ import { canCopyImage, canShareFiles, copyPhotosToClipboard, photoFiles, sharePh
 import { useSession } from '../session';
 import { Button, ConfirmDialog, cx, inputClass, useToast } from './ui';
 import { MarkupEditor } from './MarkupEditor';
+import { DownloadLink } from './DownloadLink';
 
 export function PhotoViewer({
   job,
@@ -269,9 +270,9 @@ export function PhotoViewer({
               Copy
             </Button>
           )}
-          <a href={`/api/photos/${photo.id}/original?download=1`} download className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-800">
+          <DownloadLink href={`/api/photos/${photo.id}/original?download=1`} className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-800">
             Download
-          </a>
+          </DownloadLink>
           {canDelete && (
             <Button small variant="danger" onClick={() => setConfirmDelete(true)}>
               Delete

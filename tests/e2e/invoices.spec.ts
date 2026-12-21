@@ -237,3 +237,33 @@ test('[A26] Branding › the logo replaces the company name in the header, sideb
     expect(manifest.icons[0].src).toBe('/api/public/icon/192.png');
   });
 });
+
+test.describe('on an iPhone', () => {
+  // The installed app on iPhone has no Back button, so a download must not open the bare PDF.
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' });
+
+  test('[A40] Invoice › Download PDF opens the share sheet (Save to Files) and stays on the invoice', async ({ page, signIn, api }) => {
+    await page.addInitScript(() => {
+      const shared: string[] = [];
+      (window as unknown as { __shared: string[] }).__shared = shared;
+      Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(navigator, 'share', { value: async (d: { files: File[] }) => void shared.push(...d.files.map((f) => `${f.name}|${f.type}|${f.size}`)), configurable: true });
+    });
+    const c = await api.contact({ firstName: 'Ivy', lastName: `Phone${uid()}` });
+    await signIn(OWNER);
+    const number = await newInvoice(page, c.jobId);
+    await item(page, 0).getByLabel('Item 1', { exact: true }).selectOption('siding');
+    await item(page, 0).getByLabel('Cost ($)').fill('4100');
+    const url = page.url();
+    // Unsaved changes are saved first, then the PDF goes to the share sheet.
+    await page.getByTestId('invoice-download').click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: string[] }).__shared)).toHaveLength(1);
+    const [name, type, size] = (await page.evaluate(() => (window as unknown as { __shared: string[] }).__shared))[0].split('|');
+    expect(name).toBe(`Invoice ${number} - ${c.street}.pdf`);
+    expect(type).toBe('application/pdf');
+    expect(Number(size)).toBeGreaterThan(1000);
+    expect(page.url()).toBe(url);
+    await expect(page.getByRole('heading', { name: `Invoice #${number}` })).toBeVisible();
+    await expect(page.getByTestId('invoice-save-state')).toHaveText('Saved');
+  });
+});

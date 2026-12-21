@@ -10,6 +10,7 @@ import { DocPreview } from '../components/DocPreview';
 import { SatelliteView, StreetInput } from '../components/MapsWidgets';
 import { EmailDialog } from '../components/EmailDialog';
 import { VIA_LABELS, type EmailVia } from '../email';
+import { DownloadLink } from '../components/DownloadLink';
 
 type Addr = { street: string; city: string; state: string; zip: string; lat?: number | null; lng?: number | null };
 
@@ -333,9 +334,9 @@ export function ContactPage() {
                 <Button small onClick={() => setPreview(d)}>
                   Preview
                 </Button>
-                <a href={`/api/documents/${d.id}/file?download=1`} download={d.fileName} className="inline-flex items-center rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-medium">
+                <DownloadLink href={`/api/documents/${d.id}/file?download=1`} fileName={d.fileName} className="inline-flex items-center rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-medium">
                   Download
-                </a>
+                </DownloadLink>
               </li>
             ))}
           </ul>

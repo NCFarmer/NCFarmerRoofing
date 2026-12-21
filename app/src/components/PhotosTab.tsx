@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
-import type { BoardJob, JobDetail, PhotoItem, ShareLinkItem } from '../types';
+import type { BoardJob, DocumentItem, JobDetail, PhotoItem, ShareLinkItem } from '../types';
 import { ALBUMS, ALBUM_LABELS, PHOTO_TAGS, type Album } from '../../../shared/constants';
 import { enqueue } from '../uploadQueue';
 import { useUploadQueue } from './OfflineBadge';
@@ -12,6 +12,7 @@ import { canCopyImage, canShareFiles, copyPhotosToClipboard, copyText, photoFile
 import { Badge, Button, ConfirmDialog, ErrorBox, Field, Modal, Spinner, cx, inputClass, useToast, inputNarrow } from './ui';
 import { PhotoViewer } from './PhotoViewer';
 import { useUpdateParams } from '../useUpdateParams';
+import { DownloadLink } from './DownloadLink';
 
 function getPosition(): Promise<GeolocationPosition | null> {
   return new Promise((resolve) => {
@@ -269,6 +270,8 @@ export function PhotosTab({ job }: { job: JobDetail }) {
   const [bulkTag, setBulkTag] = useState('');
   const [busy, setBusy] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [makingPdf, setMakingPdf] = useState(false);
+  const [madePdf, setMadePdf] = useState<{ doc: DocumentItem; count: number } | null>(null);
   const [preparedShare, setPreparedShare] = useState<File[] | null>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const rollInput = useRef<HTMLInputElement>(null);
@@ -623,13 +626,36 @@ export function PhotosTab({ job }: { job: JobDetail }) {
               Download
             </Button>
           ) : (
-            <a
+            <DownloadLink
               href={`/api/photo-zip?ids=${selectedIds.join(',')}`}
-              download
               className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium hover:bg-slate-50"
             >
               Download
-            </a>
+            </DownloadLink>
+          )}
+          {job.permissions.manageDocuments && (
+            <Button
+              small
+              disabled={none || makingPdf}
+              data-testid="make-pdf"
+              onClick={async () => {
+                setMakingPdf(true);
+                try {
+                  // In the grid's order: one photo per page.
+                  const ids = visible.filter((p) => selected.has(p.id)).map((p) => p.id);
+                  const doc = await api.post<DocumentItem>(`/api/jobs/${job.id}/photo-pdf`, { photoIds: ids });
+                  setMadePdf({ doc, count: ids.length });
+                  void qc.invalidateQueries({ queryKey: ['documents', job.id] });
+                  void qc.invalidateQueries({ queryKey: ['contact', job.contact.id] });
+                } catch (err) {
+                  toast(errorText(err), 'error');
+                } finally {
+                  setMakingPdf(false);
+                }
+              }}
+            >
+              {makingPdf ? 'Making PDF…' : 'Make PDF'}
+            </Button>
           )}
           {(job.permissions.edit || user.role === 'crew') && (
             <Button small variant="danger" disabled={none || !canDelete} onClick={() => setDialog('delete')}>
@@ -701,6 +727,33 @@ export function PhotosTab({ job }: { job: JobDetail }) {
       )}
       {dialog === 'share-link' && <ShareLinkDialog job={job} selectedIds={selecting ? selectedIds : []} onClose={() => setDialog(null)} />}
       {dialog === 'before-after' && <BeforeAfter photos={all} onClose={() => setDialog(null)} />}
+      {madePdf && (
+        <Modal
+          title="PDF saved to Files"
+          onClose={() => setMadePdf(null)}
+          footer={
+            <>
+              <Button onClick={() => setMadePdf(null)}>Close</Button>
+              <DownloadLink
+                href={`/api/documents/${madePdf.doc.id}/file?download=1`}
+                fileName={madePdf.doc.fileName}
+                testId="photo-pdf-download"
+                className="inline-flex items-center rounded-lg bg-brand-800 px-3.5 py-2 text-sm font-medium text-white"
+              >
+                Download
+              </DownloadLink>
+            </>
+          }
+        >
+          <p className="text-sm text-slate-700" data-testid="photo-pdf-saved">
+            “{madePdf.doc.fileName}” has {madePdf.count} photo{madePdf.count === 1 ? '' : 's'}, one per page. It’s in this job’s{' '}
+            <Link to={`/jobs/${job.id}?tab=files`} className="font-medium underline" onClick={() => setMadePdf(null)}>
+              Files
+            </Link>
+            .
+          </p>
+        </Modal>
+      )}
       {dialog === 'delete' && (
         <ConfirmDialog
           title={`Delete ${selectedIds.length} photo${selectedIds.length === 1 ? '' : 's'}?`}

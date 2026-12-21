@@ -9,7 +9,10 @@ import { can } from '../lib/permissions';
 import { formatAddress, loadJob, loadPhoto } from '../lib/access';
 import { readMultipart, contentDisposition } from '../lib/multipart';
 import { readPhotoMeta, validCoord } from '../lib/exif';
-import { isSupportedImage } from '../lib/images';
+import { forReport, isSupportedImage } from '../lib/images';
+import { buildPhotosPdf } from '../lib/photosPdf';
+import { saveDocument, serializeDocs } from './documents';
+import { companyInfo } from './settings';
 import { copyPhoto, deletePhoto, extFor, serializePhotos, storeImageFiles } from '../lib/photos';
 import { ALBUMS, PHOTO_TAGS, type Album } from '../../shared/constants';
 import type { FileStorage } from '../storage';
@@ -27,7 +30,8 @@ export function photoFileName(p: Pick<Photo, 'id' | 'album' | 'takenAt' | 'mimeT
   return `${p.album}-${p.takenAt.slice(0, 10)}-${p.id}.${extFor(p.mimeType, p.fileName)}`;
 }
 
-export function photoRoutes(app: FastifyInstance, { db, storage, config }: Ctx) {
+export function photoRoutes(app: FastifyInstance, ctx: Ctx) {
+  const { db, storage, config } = ctx;
   app.get('/api/jobs/:id/photos', async (req) => {
     currentUser(req);
     const { job } = loadJob(db, toId((req.params as { id: string }).id));
@@ -231,6 +235,33 @@ export function photoRoutes(app: FastifyInstance, { db, storage, config }: Ctx) 
     reply.header('Content-Type', 'application/zip');
     reply.header('Content-Disposition', contentDisposition('attachment', `photos-${new Date().toISOString().slice(0, 10)}.zip`));
     return reply.send(archive);
+  });
+
+  // "Make PDF": the selected photos, one per page, saved to the job's Files.
+  app.post('/api/jobs/:id/photo-pdf', async (req) => {
+    const me = currentUser(req);
+    const { job, contact, property } = loadJob(db, toId((req.params as { id: string }).id));
+    if (!can.manageDocuments(me, contact)) throw forbidden('Only owners, office staff and the assigned rep can save files to this job.');
+    const raw = (req.body as { photoIds?: unknown } | null)?.photoIds;
+    const ids = [...new Set((Array.isArray(raw) ? raw : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+    if (!ids.length) throw badRequest('Select at least one photo');
+    if (ids.length > 150) throw badRequest('Select 150 photos or fewer for one PDF.');
+    const rows = db.select().from(photos).where(and(inArray(photos.id, ids), eq(photos.jobId, job.id))).all();
+    if (rows.length !== ids.length) throw notFound('Some photos no longer exist');
+    const byId = new Map(rows.map((p) => [p.id, p]));
+    const zone = process.env.TZ || undefined;
+    const items = [];
+    for (const id of ids) {
+      const p = byId.get(id)!; // in the order they were selected on screen
+      const { data, info } = await forReport(await storage.getBuffer(p.fileKey));
+      const taken = new Date(p.takenAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone });
+      items.push({ jpeg: data, width: info.width, height: info.height, caption: p.caption, taken: `Taken ${taken}` });
+    }
+    const pdf = await buildPhotosPdf({ address: formatAddress(property), companyName: companyInfo(db).companyName }, items);
+    const day = new Date().toLocaleDateString('en-CA', { timeZone: zone }); // YYYY-MM-DD
+    const name = `Photos - ${property.street} - ${day}.pdf`;
+    const doc = await saveDocument(ctx, job.id, 'photos', name, 'application/pdf', Buffer.from(pdf), me.id);
+    return serializeDocs(db, [doc])[0];
   });
 
   // Company-wide feed of the latest photos (owner view).

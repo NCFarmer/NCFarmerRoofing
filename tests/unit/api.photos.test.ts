@@ -117,3 +117,37 @@ describe('mass actions, markup and downloads', () => {
     expect((await t.as(OWNER).get(`/api/photos/${ids[0]}/thumb`)).status).toBe(404);
   });
 });
+
+describe('Make PDF from selected photos', () => {
+  it('one photo per page in the order picked, saved to the job’s Files as Photos (PDF)', async () => {
+    const { PDFDocument } = await import('pdf-lib');
+    const { pdfText } = await import('./pdf-utils');
+    const a = (await upload('roof-4.jpg')).json;
+    const b = (await upload('roof-5.jpg')).json;
+    await t.as(OWNER).patch(`/api/photos/${b.id}`, { caption: 'Hail hits on the ridge' });
+    const res = await t.as(OWNER).post(`/api/jobs/${jobId}/photo-pdf`, { photoIds: [b.id, a.id] });
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({ type: 'photos', mimeType: 'application/pdf' });
+    expect(res.json.fileName).toMatch(/^Photos - .+ - \d{4}-\d{2}-\d{2}\.pdf$/);
+    const docs = (await t.as(OWNER).get(`/api/jobs/${jobId}/documents`)).json;
+    expect(docs.some((d: { id: number }) => d.id === res.json.id)).toBe(true);
+    const file = (await t.as(OWNER).get(`/api/documents/${res.json.id}/file`)).raw.rawPayload;
+    const pdf = await PDFDocument.load(file);
+    expect(pdf.getPageCount()).toBe(2);
+    const text = await pdfText(file);
+    const [page1, page2] = text.split('\n');
+    expect(page1).toContain('Photo 1 of 2');
+    expect(page1).toContain('Hail hits on the ridge'); // the first one picked comes first
+    expect(page2).toContain('Photo 2 of 2');
+    expect(page2).not.toContain('Hail hits');
+  });
+
+  it('needs photos from this job and someone who may save files to it', async () => {
+    const mine = (await upload('roof-4.jpg')).json;
+    const other = (await upload('roof-4.jpg', {}, otherJobId)).json;
+    expect((await t.as(OWNER).post(`/api/jobs/${jobId}/photo-pdf`, { photoIds: [] })).status).toBe(400);
+    expect((await t.as(OWNER).post(`/api/jobs/${jobId}/photo-pdf`, { photoIds: [mine.id, other.id] })).status).toBe(404);
+    const rep2 = (await t.as(OWNER).post('/api/users', { name: 'Rhea Rep', role: 'rep' })).json.id;
+    expect((await t.as(rep2).post(`/api/jobs/${jobId}/photo-pdf`, { photoIds: [mine.id] })).status).toBe(403);
+  });
+});

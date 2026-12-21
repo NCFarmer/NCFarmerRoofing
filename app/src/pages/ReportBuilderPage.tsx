@@ -8,6 +8,7 @@ import { fmtDateTime, fmtLocation } from '../format';
 import { useSettings } from '../hooks';
 import { usePhotos } from '../components/PhotosTab';
 import { Button, ErrorBox, Spinner, inputClass, useToast } from '../components/ui';
+import { DownloadLink, isAppleTouch, startDownload } from '../components/DownloadLink';
 
 export function ReportBuilderPage() {
   const { id } = useParams();
@@ -50,13 +51,12 @@ export function ReportBuilderPage() {
       await qc.invalidateQueries({ queryKey: ['documents', jobId] });
       await qc.invalidateQueries({ queryKey: ['contact', j.contact.id] });
       // Start the download right away; the report is also saved to the job's Files.
-      const a = document.createElement('a');
-      a.href = `/api/documents/${doc.id}/file?download=1`;
-      a.download = doc.fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      toast('Report downloaded and saved to Files');
+      // (Not on iPhone: there a download opens a screen with no way back, so the Download button below is used.)
+      if (isAppleTouch()) toast('Report saved to Files');
+      else {
+        startDownload(`/api/documents/${doc.id}/file?download=1`, doc.fileName);
+        toast('Report downloaded and saved to Files');
+      }
     } catch (err) {
       toast(errorText(err), 'error');
     } finally {
@@ -110,9 +110,9 @@ export function ReportBuilderPage() {
       {result && (
         <p role="status" className="rounded-lg bg-brand-50 p-3 text-sm text-brand-900">
           Saved to Files as “{result.fileName}”.{' '}
-          <a className="underline" href={`/api/documents/${result.id}/file?download=1`} download={result.fileName}>
-            Download again
-          </a>
+          <DownloadLink className="font-semibold underline" href={`/api/documents/${result.id}/file?download=1`} fileName={result.fileName}>
+            {isAppleTouch() ? 'Download' : 'Download again'}
+          </DownloadLink>
         </p>
       )}
 
