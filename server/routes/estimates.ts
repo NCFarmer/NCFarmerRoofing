@@ -48,6 +48,30 @@ const itemsOf = (e: Estimate): EstimateItem[] => {
 };
 const totalOf = (items: EstimateItem[]) => items.reduce((s, i) => s + (i.amountCents ?? 0), 0);
 
+/** The page frame for the homeowner's signing pages (estimates, work orders). */
+export function signingShell(db: Ctx['db'], title: string, body: string, script = '') {
+  const company = companyInfo(db);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${esc(title)}</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f1f5f9;color:#1e293b;margin:0;padding:16px}
+main{max-width:44rem;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px}
+h1{font-size:1.35rem;margin:0 0 4px}h2{font-size:1.05rem;margin:22px 0 8px}p{line-height:1.5;color:#334155}small,.muted{color:#64748b}
+.item{border-top:1px solid #e2e8f0;padding:14px 0}.item h3{display:flex;justify-content:space-between;gap:12px;font-size:1rem;margin:0 0 8px}
+.item p,.item li{font-size:.92rem;line-height:1.45}.item ul{padding-left:20px;margin:6px 0 10px}.callout{font-weight:700;text-decoration:underline}
+.total{display:flex;justify-content:space-between;font-size:1.15rem;font-weight:700;border-top:2px solid #1e293b;padding-top:12px;margin-top:4px}
+label{display:block;font-weight:600;font-size:.92rem;margin:14px 0 6px}input[type=text],select,textarea{width:100%;font:inherit;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
+canvas{width:100%;height:170px;border:2px dashed #94a3b8;border-radius:12px;touch-action:none;background:#fff;display:block}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;line-height:1.4}.check input{margin-top:3px;width:20px;height:20px;flex:none}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:14px 18px;cursor:pointer}.primary{background:#28373e;color:#fff;width:100%;font-size:1.05rem;margin-top:16px}.link{background:none;color:#334155;text-decoration:underline;padding:4px}
+.err{color:#b91c1c;font-weight:600}.pdf{display:inline-block;margin:6px 0 2px;font-weight:600;color:#28373e}
+</style></head><body><main>
+${company.logoUrl ? `<img src="${esc(company.logoUrl)}" alt="${esc(company.companyName)}" style="max-height:60px;margin-bottom:10px">` : ''}
+${body}
+<p><small>${esc(company.companyName)}${company.companyPhone ? ` · ${esc(formatPhone(company.companyPhone))}` : ''}${company.companyWebsite ? ` · ${esc(company.companyWebsite)}` : ''}</small></p>
+</main>${script}</body></html>`;
+}
+
 export function estimateRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db, storage } = ctx;
 
@@ -372,28 +396,7 @@ export function estimateRoutes(app: FastifyInstance, ctx: Ctx) {
 
   /* ---------- The signing page ---------- */
 
-  function shell(title: string, body: string, script = '') {
-    const company = companyInfo(db);
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>${esc(title)}</title>
-<style>
-*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f1f5f9;color:#1e293b;margin:0;padding:16px}
-main{max-width:44rem;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:20px}
-h1{font-size:1.35rem;margin:0 0 4px}h2{font-size:1.05rem;margin:22px 0 8px}p{line-height:1.5;color:#334155}small,.muted{color:#64748b}
-.item{border-top:1px solid #e2e8f0;padding:14px 0}.item h3{display:flex;justify-content:space-between;gap:12px;font-size:1rem;margin:0 0 8px}
-.item p,.item li{font-size:.92rem;line-height:1.45}.item ul{padding-left:20px;margin:6px 0 10px}.callout{font-weight:700;text-decoration:underline}
-.total{display:flex;justify-content:space-between;font-size:1.15rem;font-weight:700;border-top:2px solid #1e293b;padding-top:12px;margin-top:4px}
-label{display:block;font-weight:600;font-size:.92rem;margin:14px 0 6px}input[type=text],select,textarea{width:100%;font:inherit;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
-canvas{width:100%;height:170px;border:2px dashed #94a3b8;border-radius:12px;touch-action:none;background:#fff;display:block}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;line-height:1.4}.check input{margin-top:3px;width:20px;height:20px;flex:none}
-button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:14px 18px;cursor:pointer}.primary{background:#28373e;color:#fff;width:100%;font-size:1.05rem;margin-top:16px}.link{background:none;color:#334155;text-decoration:underline;padding:4px}
-.err{color:#b91c1c;font-weight:600}.pdf{display:inline-block;margin:6px 0 2px;font-weight:600;color:#28373e}
-</style></head><body><main>
-${company.logoUrl ? `<img src="${esc(company.logoUrl)}" alt="${esc(company.companyName)}" style="max-height:60px;margin-bottom:10px">` : ''}
-${body}
-<p><small>${esc(company.companyName)}${company.companyPhone ? ` · ${esc(formatPhone(company.companyPhone))}` : ''}${company.companyWebsite ? ` · ${esc(company.companyWebsite)}` : ''}</small></p>
-</main>${script}</body></html>`;
-  }
+  const shell = (title: string, body: string, script = '') => signingShell(db, title, body, script);
 
   const descHtml = (s: string) => {
     const runs = (r: { text: string; bold: boolean }[]) => r.map((x) => (x.bold ? `<strong>${esc(x.text)}</strong>` : esc(x.text))).join('');

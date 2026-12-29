@@ -7,6 +7,7 @@ import { fmtDate, fmtDateTime, fmtMoney } from '../format';
 import { Badge, Button, ConfirmDialog, ErrorBox, Field, Modal, Spinner, inputClass, useToast } from '../components/ui';
 import { PdfPreview } from '../components/DocPreview';
 import { useSession } from '../session';
+import { WorkOrderCard } from '../components/WorkOrderCard';
 import { ESTIMATE_STATUS_LABELS, type EstimateItem, type EstimateStatus } from '../../../shared/estimates';
 
 export interface Estimate {
@@ -57,6 +58,7 @@ export function EstimatesTab({ job }: { job: JobDetail }) {
 
   return (
     <div className="flex flex-col gap-3">
+      <WorkOrderCard job={job} />
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-[14rem] flex-1">
           <Field label="New estimate from">

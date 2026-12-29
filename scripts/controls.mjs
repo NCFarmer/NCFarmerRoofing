@@ -107,6 +107,7 @@ export const CONTROLS = [
   ['A39', 'Job page › Photos (selecting)', 'Make PDF', 'The selected photos, one per page, saved to the job\u2019s Files as Photos (PDF), with Download', ['A39']],
   ['A40', 'Invoice (and every Download in the app)', 'Download PDF on an iPhone', 'Opens the share sheet (Save to Files, Print\u2026) instead of a bare PDF with no way back; unsaved changes are saved first', ['A40']],
   ['A41', 'Job page › Photos', 'Album sections', 'Photos are grouped under Build, Inspection, Adjuster meeting and Completion (Build first); Select build / Unselect build; crew and scheduled or built jobs upload to Build by default', ['A41']],
+  ['A42', 'Job page › Estimates', 'Work order', 'Filled in from the job (blanks left blank, nothing required); Email to sign, Copy link or Sign here now; the homeowner can fill blanks, signs; signed copy in Files', ['A42']],
   ['A30', 'Every page that is not a main tab', 'Back button in the top bar', 'Goes to the page you came from, or up a level when the app was opened straight onto this page (an installed phone app has no browser Back)', ['A30']],
   ['A20', 'Contact form', 'Street address suggestions (click, arrow keys + Enter)', 'Fill street, city, state, ZIP and the house location (needs a Google Maps key)', ['A20']],
   ['A21', 'Contact page / Add property / Edit address', 'Satellite view; address suggestions', 'Shows the house from above; addresses typed by hand are looked up once and saved', ['A21', 'A20']],

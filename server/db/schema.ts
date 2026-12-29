@@ -480,6 +480,37 @@ export const estimates = sqliteTable(
 );
 export type Estimate = typeof estimates.$inferSelect;
 
+/**
+ * Work order agreements (insurance jobs): the company's one-page form, filled in from the job and
+ * signed online by the homeowner. `fields` holds what's printed on the form (JSON, see shared/workOrders.ts).
+ */
+export const workOrders = sqliteTable(
+  'work_orders',
+  {
+    ...base,
+    jobId: integer('job_id')
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    fields: text('fields').notNull().default('{}'),
+    repId: integer('rep_id').references(() => users.id, { onDelete: 'set null' }),
+    createdById: integer('created_by_id')
+      .notNull()
+      .references(() => users.id),
+    status: text('status', { enum: ['draft', 'sent', 'signed', 'void'] }).notNull().default('draft'),
+    token: text('token').notNull(),
+    sentAt: text('sent_at'),
+    sentTo: text('sent_to'),
+    viewedAt: text('viewed_at'),
+    signedAt: text('signed_at'),
+    signedName: text('signed_name'),
+    signedIp: text('signed_ip'),
+    signedUa: text('signed_ua'),
+    signedDocumentId: integer('signed_document_id').references(() => documents.id, { onDelete: 'set null' }),
+  },
+  (t) => [uniqueIndex('work_orders_token').on(t.token), index('work_orders_job').on(t.jobId)],
+);
+export type WorkOrder = typeof workOrders.$inferSelect;
+
 /** Quarterly Excel reports, made automatically when a quarter ends (or by an owner). One per quarter. */
 export const reports = sqliteTable(
   'reports',
