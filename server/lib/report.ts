@@ -117,13 +117,13 @@ export async function buildPhotoReport(header: ReportHeader, items: ReportItem[]
     }
     page.drawImage(img, { x: M + (maxW - w) / 2, y: y - h, width: w, height: h });
     y -= h + 14;
-    page.drawText(safe(regular, item.stamp), { x: M, y, size: 8, font: regular, color: grey });
-    y -= 13;
+    // The caption goes right under its photo, then the small date stamp.
     for (const line of captionLines) {
       page.drawText(line, { x: M, y, size: 10, font: regular, color: dark });
       y -= 13;
     }
-    y -= 16;
+    page.drawText(safe(regular, item.stamp), { x: M, y, size: 8, font: regular, color: grey });
+    y -= 29;
   }
 
   const pages = pdf.getPages();
