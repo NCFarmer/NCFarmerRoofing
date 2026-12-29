@@ -232,3 +232,9 @@ Replaces the "Who's using this?" picker and the shared site password (`SITE_PASS
 
 - **Make PDF** (Photos tab, while selecting; owners, office and the job's rep): the selected photos in the order shown, **one per page** (landscape photos get a landscape page), each with the address, "Photo 3 of 12", when it was taken and its caption. Saved to the job's **Files** as **Photos (PDF)** ("Photos - {street} - {date}.pdf"), with a Download button. Up to 150 photos per PDF.
 - **Downloads on iPhone/iPad**: a download link there opens the file full screen, and the installed app has no Back button on that screen (the "stuck on the invoice PDF" bug). Every Download in the app (invoice, estimate and file previews, Files, photos, quarterly reports) now opens the **share sheet** on iPhone/iPad instead (Save to Files, Print, Mail, AirDrop). Other devices download as before. The photo report no longer auto-downloads on iPhone; it shows a Download button.
+
+## Photos grouped by album (Dec 2026)
+
+- The Photos tab shows one section per album, **Build first** (owner's request: build photos kept apart from the rest), then Inspection, Adjuster meeting and Completion, each with a count. While selecting, each section has **Select build** (etc.), so a build-only PDF, download or share takes one tap. The viewer, Select all and Make PDF follow the on-screen order.
+- **Album for new photos** starts at **Build** for crew logins and for jobs at Job scheduled or Build complete; otherwise Inspection. It can still be changed before taking photos, and photos can be moved with Move to album.
+- Crew still can't see Files on jobs or contacts (unchanged).

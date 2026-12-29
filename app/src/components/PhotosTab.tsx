@@ -1,9 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../api';
 import type { BoardJob, DocumentItem, JobDetail, PhotoItem, ShareLinkItem } from '../types';
 import { ALBUMS, ALBUM_LABELS, PHOTO_TAGS, type Album } from '../../../shared/constants';
+
+/** The grid shows one section per album, Build first so the build photos are kept apart from the rest. */
+const SECTION_ORDER: Album[] = ['build', ...ALBUMS.filter((a) => a !== 'build')];
+
+/** Where new photos go unless changed: Build for crew, and for jobs being (or just) built. */
+export function defaultAlbum(role: string, stage: string): Album {
+  return role === 'crew' || stage === 'job_scheduled' || stage === 'build_complete' ? 'build' : 'inspection';
+}
 import { enqueue } from '../uploadQueue';
 import { useUploadQueue } from './OfflineBadge';
 import { useSession } from '../session';
@@ -261,7 +269,7 @@ export function PhotosTab({ job }: { job: JobDetail }) {
   const photos = usePhotos(job.id);
   const queue = useUploadQueue();
   const [params] = useSearchParams();
-  const [uploadAlbum, setUploadAlbum] = useState<Album>('inspection');
+  const [uploadAlbum, setUploadAlbum] = useState<Album>(() => defaultAlbum(user.role, job.stage));
   const [filters, setFilters] = useState({ album: '', tag: '', date: '', person: '' });
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -280,9 +288,10 @@ export function PhotosTab({ job }: { job: JobDetail }) {
   const copySupported = useMemo(canCopyImage, []);
 
   const all = photos.data ?? [];
+  // In section order (Build, Inspection, Adjuster meeting, Completion), so the viewer, Select all and Make PDF follow what's on screen.
   const visible = useMemo(
     () =>
-      all.filter(
+      SECTION_ORDER.flatMap((a) => all.filter((p) => p.album === a)).filter(
         (p) =>
           (!filters.album || p.album === filters.album) &&
           (!filters.tag || p.tags.includes(filters.tag)) &&
@@ -673,40 +682,72 @@ export function PhotosTab({ job }: { job: JobDetail }) {
           aria-label="Photos"
           onPointerMove={onPointerMove}
         >
-          {visible.map((p) => {
+          {visible.map((p, i) => {
             const isSel = selected.has(p.id);
+            const first = i === 0 || visible[i - 1].album !== p.album;
+            const inSection = first ? visible.filter((x) => x.album === p.album) : [];
+            const sectionOn = first && inSection.every((x) => selected.has(x.id));
             return (
-              <li key={p.id} className="relative">
-                <button
-                  type="button"
-                  data-photo-id={p.id}
-                  data-testid="photo-thumb"
-                  {...(selecting ? { role: 'checkbox', 'aria-checked': isSel } : {})}
-                  aria-label={`Photo ${fmtDateTime(p.takenAt)}${p.caption ? `, ${p.caption}` : ''}`}
-                  onPointerDown={(e) => onPointerDown(e, p.id)}
-                  onClick={() => !selecting && openViewer(p.id)}
-                  onKeyDown={(e) => {
-                    if (selecting && (e.key === ' ' || e.key === 'Enter')) {
-                      e.preventDefault();
-                      toggle(p.id);
-                    }
-                  }}
-                  className={cx('group relative block aspect-square w-full overflow-hidden rounded-lg bg-slate-200', isSel && 'ring-4 ring-brand-600')}
-                >
-                  <img src={`/api/photos/${p.id}/thumb`} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-4 text-left text-[10px] leading-tight text-white">
-                    {fmtDateTime(p.takenAt)}
-                    <br />
-                    {fmtLocation(p.lat, p.lng)}
-                  </span>
-                  {p.originalPhotoId && <span className="absolute left-1 top-1 rounded bg-amber-400 px-1 text-[10px] font-semibold text-amber-950">Marked up</span>}
-                  {selecting && (
-                    <span className={cx('absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs', isSel ? 'border-white bg-brand-600 text-white' : 'border-white bg-black/30')}>
-                      {isSel ? '✓' : ''}
+              <Fragment key={p.id}>
+                {first && (
+                  <li className={cx('col-span-full flex items-center gap-2 border-b border-slate-200 pb-1', i > 0 && 'mt-4')} data-testid="album-section" data-album={p.album}>
+                    <h3 className="text-sm font-semibold text-slate-800">{ALBUM_LABELS[p.album]}</h3>
+                    <span className="text-xs text-slate-500">
+                      {inSection.length} photo{inSection.length === 1 ? '' : 's'}
                     </span>
-                  )}
-                </button>
-              </li>
+                    {selecting && (
+                      <Button
+                        small
+                        variant="ghost"
+                        className="ml-auto"
+                        onClick={() =>
+                          setSelected((s) => {
+                            const n = new Set(s);
+                            for (const x of inSection) {
+                              if (sectionOn) n.delete(x.id);
+                              else n.add(x.id);
+                            }
+                            return n;
+                          })
+                        }
+                      >
+                        {sectionOn ? 'Unselect' : 'Select'} {ALBUM_LABELS[p.album].toLowerCase()}
+                      </Button>
+                    )}
+                  </li>
+                )}
+                <li className="relative">
+                  <button
+                    type="button"
+                    data-photo-id={p.id}
+                    data-testid="photo-thumb"
+                    {...(selecting ? { role: 'checkbox', 'aria-checked': isSel } : {})}
+                    aria-label={`Photo ${fmtDateTime(p.takenAt)}${p.caption ? `, ${p.caption}` : ''}`}
+                    onPointerDown={(e) => onPointerDown(e, p.id)}
+                    onClick={() => !selecting && openViewer(p.id)}
+                    onKeyDown={(e) => {
+                      if (selecting && (e.key === ' ' || e.key === 'Enter')) {
+                        e.preventDefault();
+                        toggle(p.id);
+                      }
+                    }}
+                    className={cx('group relative block aspect-square w-full overflow-hidden rounded-lg bg-slate-200', isSel && 'ring-4 ring-brand-600')}
+                  >
+                    <img src={`/api/photos/${p.id}/thumb`} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-4 text-left text-[10px] leading-tight text-white">
+                      {fmtDateTime(p.takenAt)}
+                      <br />
+                      {fmtLocation(p.lat, p.lng)}
+                    </span>
+                    {p.originalPhotoId && <span className="absolute left-1 top-1 rounded bg-amber-400 px-1 text-[10px] font-semibold text-amber-950">Marked up</span>}
+                    {selecting && (
+                      <span className={cx('absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs', isSel ? 'border-white bg-brand-600 text-white' : 'border-white bg-black/30')}>
+                        {isSel ? '✓' : ''}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              </Fragment>
             );
           })}
         </ul>

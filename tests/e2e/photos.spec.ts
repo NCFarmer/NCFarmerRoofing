@@ -488,3 +488,37 @@ test('[A39] Photos tab › Make PDF: selected photos, one per page, saved to Fil
   await dialog.getByRole('link', { name: 'Files' }).click();
   await expect(page.getByText(/Photos \(PDF\) ·/)).toBeVisible();
 });
+
+test('[A41] Photos tab › Photos are grouped by album, Build first; Select build picks only those; build jobs upload to Build', async ({ page, signIn, api }) => {
+  const c = await api.contact();
+  const insp = await api.photo(c.jobId, 'roof-4.jpg', { album: 'inspection' });
+  const b1 = await api.photo(c.jobId, 'roof-5.jpg', { album: 'build' });
+  const b2 = await api.photo(c.jobId, 'roof-gps.jpg', { album: 'build' });
+  await api.photo(c.jobId, 'roof-plain.jpg', { album: 'completion' });
+  await signIn(OWNER);
+  await page.goto(`/jobs/${c.jobId}`);
+  const sections = page.getByTestId('album-section');
+  await expect(sections).toHaveCount(3);
+  await expect(sections.nth(0)).toContainText('Build2 photos');
+  await expect(sections.nth(1)).toContainText('Inspection1 photo');
+  await expect(sections.nth(2)).toContainText('Completion1 photo');
+  // The build photos come first, before the rest.
+  const ids = await page.getByTestId('photo-thumb').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-photo-id'))));
+  expect(ids.slice(0, 2).sort()).toEqual([b1.id, b2.id].sort());
+  expect(ids).toContain(insp.id);
+  // A lead's new photos go to Inspection.
+  await expect(page.getByLabel('Album for new photos')).toHaveValue('inspection');
+
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.getByRole('button', { name: 'Select build' }).click();
+  await expect(page.getByTestId('selected-count')).toHaveText('2 selected');
+  await expect(page.locator(`[data-photo-id="${b1.id}"]`)).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator(`[data-photo-id="${insp.id}"]`)).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', { name: 'Unselect build' }).click();
+  await expect(page.getByTestId('selected-count')).toHaveText('0 selected');
+
+  // Once the build is scheduled, new photos go to Build unless changed.
+  await api.json('post', `/api/jobs/${c.jobId}/stage`, { stage: 'job_scheduled' });
+  await page.reload();
+  await expect(page.getByLabel('Album for new photos')).toHaveValue('build');
+});
