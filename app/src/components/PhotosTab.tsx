@@ -650,7 +650,7 @@ export function PhotosTab({ job }: { job: JobDetail }) {
               onClick={async () => {
                 setMakingPdf(true);
                 try {
-                  // In the grid's order: one photo per page.
+                  // One photo per page; the server puts them newest first.
                   const ids = visible.filter((p) => selected.has(p.id)).map((p) => p.id);
                   const doc = await api.post<DocumentItem>(`/api/jobs/${job.id}/photo-pdf`, { photoIds: ids });
                   setMadePdf({ doc, count: ids.length });

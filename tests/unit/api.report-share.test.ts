@@ -36,6 +36,8 @@ describe('photo report', () => {
       expect(text).toContain(s);
     }
     expect(text).toMatch(/Date:\s+\w+ \d{1,2}, \d{4}/);
+    // Newest first: roof-4 (taken just now) comes before roof-gps (taken in May), even though it was picked second.
+    expect(text.indexOf('Cracked vent boot')).toBeLessThan(text.indexOf('Hail bruising on north slope'));
     // Two chosen photos + the logo.
     expect(await pdfImageCount(buf)).toBe(3);
   });

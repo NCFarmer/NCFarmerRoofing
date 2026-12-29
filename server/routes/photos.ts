@@ -13,7 +13,7 @@ import { forReport, isSupportedImage } from '../lib/images';
 import { buildPhotosPdf } from '../lib/photosPdf';
 import { saveDocument, serializeDocs } from './documents';
 import { companyInfo } from './settings';
-import { copyPhoto, deletePhoto, extFor, serializePhotos, storeImageFiles } from '../lib/photos';
+import { copyPhoto, deletePhoto, extFor, newestFirst, serializePhotos, storeImageFiles } from '../lib/photos';
 import { ALBUMS, PHOTO_TAGS, type Album } from '../../shared/constants';
 import type { FileStorage } from '../storage';
 
@@ -237,7 +237,7 @@ export function photoRoutes(app: FastifyInstance, ctx: Ctx) {
     return reply.send(archive);
   });
 
-  // "Make PDF": the selected photos, one per page, saved to the job's Files.
+  // "Make PDF": the selected photos, one per page, newest first, saved to the job's Files.
   app.post('/api/jobs/:id/photo-pdf', async (req) => {
     const me = currentUser(req);
     const { job, contact, property } = loadJob(db, toId((req.params as { id: string }).id));
@@ -251,8 +251,9 @@ export function photoRoutes(app: FastifyInstance, ctx: Ctx) {
     const byId = new Map(rows.map((p) => [p.id, p]));
     const zone = process.env.TZ || undefined;
     const items = [];
-    for (const id of ids) {
-      const p = byId.get(id)!; // in the order they were selected on screen
+    // Newest first, whatever the album: the most recent photo is on page 1.
+    const ordered = ids.map((id) => byId.get(id)!).sort(newestFirst);
+    for (const p of ordered) {
       const { data, info } = await forReport(await storage.getBuffer(p.fileKey));
       const taken = new Date(p.takenAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone });
       items.push({ jpeg: data, width: info.width, height: info.height, caption: p.caption, taken: `Taken ${taken}` });

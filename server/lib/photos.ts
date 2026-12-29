@@ -107,3 +107,8 @@ export function serializePhotos(db: DB, rows: Photo[]) {
 }
 
 export type SerializedPhoto = ReturnType<typeof serializePhotos>[number];
+
+/** Sort order for photo PDFs: most recently taken first (ties: most recently added first). */
+export function newestFirst(a: { takenAt: Date | number | string; id: number }, b: { takenAt: Date | number | string; id: number }): number {
+  return new Date(b.takenAt).getTime() - new Date(a.takenAt).getTime() || b.id - a.id;
+}

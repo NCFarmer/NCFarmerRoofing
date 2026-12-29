@@ -245,3 +245,8 @@ Replaces the "Who's using this?" picker and the shared site password (`SITE_PASS
 - Sending: **Email to sign** (a short fixed email with the link; no template, owner's request), **Copy link** (to text), or **Sign here now** (opens the signing page on the rep's device for the homeowner to sign in person). One open work order per job; **Void** stops its link.
 - The homeowner can fill in blanks that are still empty (not change what the rep filled in), types their name, draws their signature and checks the e-sign box. The rep's side is signed automatically (script font, like estimates). Signed: PDF with a signature certificate saved in Files as a Signed agreement ("Signed Work Order - street.pdf"), copies emailed to the homeowner and the rep, phone notification to the rep and the owners, a note on the job, and an empty insurance company or claim # on the job is filled in from the form.
 - **Job scheduled → owners notified** (owner's request): every owner gets a phone notification when a job moves to Job scheduled ("Job scheduled: name", address, build date, who moved it), except the owner who moved it, and except an Undo of Mark build complete (Build complete back to Job scheduled).
+
+## Photo PDFs newest first, captions under photos (Dec 2026)
+
+- Make PDF and the photo report put the selected photos in order of when they were taken, newest first, whatever album they're in or the order they were picked. The job's Photos tab keeps its album sections (Build, Inspection, Adjuster meeting, Completion), so the newest photos often sit lower on screen than they appear in the PDF.
+- A photo's caption is printed directly below it.

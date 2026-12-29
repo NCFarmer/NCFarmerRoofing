@@ -119,13 +119,14 @@ describe('mass actions, markup and downloads', () => {
 });
 
 describe('Make PDF from selected photos', () => {
-  it('one photo per page in the order picked, saved to the job’s Files as Photos (PDF)', async () => {
+  it('one photo per page, newest first whatever the album, saved to the job’s Files as Photos (PDF)', async () => {
     const { PDFDocument } = await import('pdf-lib');
     const { pdfText } = await import('./pdf-utils');
-    const a = (await upload('roof-4.jpg')).json;
-    const b = (await upload('roof-5.jpg')).json;
+    const b = (await upload('roof-5.jpg', { takenAt: '2026-12-01T15:00:00.000Z', album: 'completion' })).json;
+    const a = (await upload('roof-4.jpg', { takenAt: '2026-11-01T15:00:00.000Z', album: 'inspection' })).json;
     await t.as(OWNER).patch(`/api/photos/${b.id}`, { caption: 'Hail hits on the ridge' });
-    const res = await t.as(OWNER).post(`/api/jobs/${jobId}/photo-pdf`, { photoIds: [b.id, a.id] });
+    // Picked oldest first (the job shows Inspection above Completion); the PDF still starts with the newest.
+    const res = await t.as(OWNER).post(`/api/jobs/${jobId}/photo-pdf`, { photoIds: [a.id, b.id] });
     expect(res.status).toBe(200);
     expect(res.json).toMatchObject({ type: 'photos', mimeType: 'application/pdf' });
     expect(res.json.fileName).toMatch(/^Photos - .+ - \d{4}-\d{2}-\d{2}\.pdf$/);
@@ -137,7 +138,7 @@ describe('Make PDF from selected photos', () => {
     const text = await pdfText(file);
     const [page1, page2] = text.split('\n');
     expect(page1).toContain('Photo 1 of 2');
-    expect(page1).toContain('Hail hits on the ridge'); // the first one picked comes first
+    expect(page1).toContain('Hail hits on the ridge'); // the newest photo comes first
     expect(page2).toContain('Photo 2 of 2');
     expect(page2).not.toContain('Hail hits');
   });

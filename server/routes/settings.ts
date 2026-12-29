@@ -10,6 +10,7 @@ import { readMultipart } from '../lib/multipart';
 import { forReport, logoIcon, normalizeLogo } from '../lib/images';
 import { formatAddress, loadJob } from '../lib/access';
 import { buildPhotoReport } from '../lib/report';
+import { newestFirst } from '../lib/photos';
 import { userNames } from '../lib/contacts';
 import { forbidden } from '../lib/http';
 import { saveDocument, serializeDocs } from './documents';
@@ -147,8 +148,9 @@ export function settingsRoutes(app: FastifyInstance, ctx: Ctx) {
     const dateLabel = today.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
     const reportItems = [];
-    for (const item of items) {
-      const p = byId.get(toId(item.photoId))!;
+    // Newest first, whatever the album: the most recent photo is at the top of the report.
+    const ordered = items.map((item) => ({ item, p: byId.get(toId(item.photoId))! })).sort((a, b) => newestFirst(a.p, b.p));
+    for (const { item, p } of ordered) {
       const { data, info } = await forReport(await storage.getBuffer(p.fileKey));
       reportItems.push({
         jpeg: data,
